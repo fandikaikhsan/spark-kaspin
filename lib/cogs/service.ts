@@ -65,7 +65,7 @@ export async function saveCogsConfig(input: CogsConfigInput) {
 type CountHeader = { id: string; count_date: string; counted_at: string | null; counted_by: string };
 const header = (row: CountHeader): Omit<CogsCount,"lines"> => ({ id: row.id, date: row.count_date, countedAt: row.counted_at, countedBy: row.counted_by });
 async function countLines(count: Omit<CogsCount,"lines">): Promise<CogsCount> {
-  const { data, error } = await getSupabaseAdmin().from("stock_opname_lines").select("field_key,item_id,quantity,uom").eq("stock_opname_id", count.id).eq("section", "inventory").order("field_key");
+  const { data, error } = await getSupabaseAdmin().from("stock_opname_lines").select("field_key,item_id,quantity,uom").eq("stock_opname_id", count.id).eq("section", "inventory").not("quantity", "is", null).order("field_key");
   if (error) dbError(error);
   return { ...count, lines: (data || []).map((row) => ({ key: row.field_key, itemId: row.item_id, quantity: Number(row.quantity), uom: row.uom })) };
 }
@@ -75,7 +75,7 @@ export async function getCogsReport(store: Store, startDate: string, endDate: st
   const db = getSupabaseAdmin();
   const [catalog, config, countRows] = await Promise.all([
     loadProductCatalog(), configuration(store.id),
-    pages<CountHeader>((a,b) => db.from("stock_opnames").select("id,count_date,counted_at,counted_by").eq("store_id", store.id).gte("count_date", startDate).lte("count_date", endDate)
+    pages<CountHeader>((a,b) => db.from("stock_opnames").select("id,count_date,counted_at,counted_by").eq("store_id", store.id).eq("cogs_eligible", true).gte("count_date", startDate).lte("count_date", endDate)
       .order("counted_at", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).range(a,b)),
   ]);
   const counts = countRows.map(header);
@@ -83,11 +83,11 @@ export async function getCogsReport(store: Store, startDate: string, endDate: st
   if (closingId && !closing) throw new ItemError("Choose a closing count from this store and date range", 400);
   let opening: Omit<CogsCount,"lines"> | null = null;
   if (closing?.countedAt) {
-    const { data, error } = await db.from("stock_opnames").select("id,count_date,counted_at,counted_by").eq("store_id", store.id).lt("counted_at", closing.countedAt).order("counted_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+    const { data, error } = await db.from("stock_opnames").select("id,count_date,counted_at,counted_by").eq("store_id", store.id).eq("cogs_eligible", true).lt("counted_at", closing.countedAt).order("counted_at", { ascending: false }).order("id", { ascending: false }).limit(1);
     if (error) dbError(error);
     opening = data?.[0] ? header(data[0]) : null;
     // Two simultaneous count submissions are ambiguous, rather than arbitrarily picking a balance.
-    const { count, error: duplicateError } = await db.from("stock_opnames").select("id", { count: "exact", head: true }).eq("store_id", store.id).eq("counted_at", closing.countedAt);
+    const { count, error: duplicateError } = await db.from("stock_opnames").select("id", { count: "exact", head: true }).eq("store_id", store.id).eq("cogs_eligible", true).eq("counted_at", closing.countedAt);
     if (duplicateError) dbError(duplicateError);
     if ((count || 0) > 1) throw new ItemError("Multiple stock counts share the closing time. Resolve the duplicate counts before calculating consumption.", 409);
   }
@@ -96,7 +96,7 @@ export async function getCogsReport(store: Store, startDate: string, endDate: st
   const through = interval ? closing!.countedAt! : `${addDays(endDate,1)}T00:00:00${store.utcOffset}`;
   if (interval && Date.parse(through)-Date.parse(from)>93*86400000) throw new ItemError("These counts are more than 93 days apart. Add a closer physical count before calculating this interval.", 400);
   if (opening?.countedAt) {
-    const { count, error } = await db.from("stock_opnames").select("id", { count:"exact", head:true }).eq("store_id",store.id).eq("counted_at",opening.countedAt);
+    const { count, error } = await db.from("stock_opnames").select("id", { count:"exact", head:true }).eq("store_id",store.id).eq("cogs_eligible",true).eq("counted_at",opening.countedAt);
     if(error) dbError(error);
     if((count||0)>1) throw new ItemError("Multiple stock counts share the opening time. Resolve the duplicate counts before calculating consumption.",409);
   }

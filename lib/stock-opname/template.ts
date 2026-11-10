@@ -2,7 +2,8 @@ export { EMPLOYEE_NAMES as COUNTERS } from "@/lib/operations/employees";
 export type { EmployeeName as CounterName } from "@/lib/operations/employees";
 export type StockSection = "prep" | "inventory" | "restock";
 export type StockField = { key: string; section: StockSection; name: string; uom: string | null; note: string; aliases: string[] };
-// One fixed form, shared across stores. No configurable template presets.
+// Original form definition retained for migration and the legacy COGS mapping only.
+// Live employee forms are configured through stock_opname_forms and its sections/fields.
 export const STOCK_FIELDS: StockField[] = [
   {"key":"prep-bayam-krispi","section":"prep","name":"Bayam Krispi","uom":"Box Medium","note":"","aliases":["Bayam Krispi","Base Bayam Krispi"]},
   {"key":"prep-sambal","section":"prep","name":"Sambal","uom":"Box Kecil","note":"","aliases":["Sambal","Base Sambal","Base Sambel"]},

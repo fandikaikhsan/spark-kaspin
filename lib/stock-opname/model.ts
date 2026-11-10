@@ -1,10 +1,10 @@
 import { ItemError } from "@/lib/items/model";
-import { COUNTERS, STOCK_FIELDS, type CounterName, type StockSection } from "./template";
+import { COUNTERS, STOCK_FIELDS, type CounterName } from "./template";
 export type StockAnswers = Record<string, number | boolean>;
 export type StockOpnameInput = { id: string; storeId: string; countDate: string; countedAt?: string; countedBy: CounterName; answers: StockAnswers };
 export type StockEntryInput = Omit<StockOpnameInput, "countDate" | "countedAt">;
-export type StockLine = { key: string; section: StockSection; name: string; uom: string | null; note: string; quantity: number | null; needsRestock: boolean | null };
-export type StockOpname = { id: string; storeId: string; countDate: string; countedAt?: string | null; countedBy: string; submittedAt: string; lines: StockLine[] };
+export type StockLine = { key: string; section: string; sectionName?: string; name: string; uom: string | null; note: string; quantity: number | null; needsRestock: boolean | null };
+export type StockOpname = { id: string; storeId: string; formId?: string | null; formName?: string; countDate: string; countedAt?: string | null; countedBy: string; submittedAt: string; lines: StockLine[] };
 export function parseStockUuid(value: unknown, label: string): string {
   if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw new ItemError(`${label} tidak valid`);
   return value;

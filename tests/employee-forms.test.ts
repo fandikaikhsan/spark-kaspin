@@ -2,16 +2,17 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { isEmployeeFormRequest } from "@/lib/operations/access";
 import { parseStockEntry } from "@/lib/stock-opname/model";
+import { ORIGINAL_STOCK_FORM_ID } from "@/lib/stock-opname/forms";
 import { COUNTERS, STOCK_FIELDS } from "@/lib/stock-opname/template";
 const mocks = vi.hoisted(() => ({ stock: vi.fn(), receiving: vi.fn() }));
-vi.mock("@/lib/stock-opname/service", () => ({ saveAutomaticStockOpname: mocks.stock }));
+vi.mock("@/lib/stock-opname/form-service", () => ({ saveFormEntry: mocks.stock }));
 vi.mock("@/lib/receiving/service", () => ({ saveReceiving: mocks.receiving }));
 import { POST as stockPost } from "@/app/api/staff/stock-opname/route";
 import { POST as receivingPost } from "@/app/api/staff/receiving/route";
 import { middleware } from "@/middleware";
 import { ItemError } from "@/lib/items/model";
 const id = "00000000-0000-4000-8000-000000000001", storeId = "00000000-0000-4000-8000-000000000002";
-const stock = () => ({ id, storeId, countedBy: COUNTERS[0], answers: Object.fromEntries(STOCK_FIELDS.map((field) => [field.key, field.section === "restock" ? false : 0])) });
+const stock = () => ({ id, storeId, formId:ORIGINAL_STOCK_FORM_ID, revision:1, countedBy: COUNTERS[0], answers: Object.fromEntries(STOCK_FIELDS.map((field) => [field.key, field.section === "restock" ? false : 0])) });
 const receiving = () => ({ id, storeId, receivedBy: COUNTERS[0], lines: [{ itemId: "BEEF", quantity: 2.5, uom: "kg", itemUpdatedAt: "2026-10-24T12:00:00.123456Z" }] });
 function request(path: string, body: unknown, headers: Record<string,string> = {}) {
   return new Request(`https://dashboard.example${path}`, { method: "POST", headers: { "Content-Type": "application/json", origin: "https://dashboard.example", ...headers }, body: JSON.stringify(body) });
@@ -19,6 +20,8 @@ function request(path: string, body: unknown, headers: Record<string,string> = {
 beforeEach(() => { vi.resetAllMocks(); mocks.stock.mockResolvedValue({ id, replayed: false }); mocks.receiving.mockResolvedValue({ id, replayed: false }); });
 describe("Employee-only public surface", () => {
   it("opens only the exact two form pages and POST endpoints", async () => {
+    expect(isEmployeeFormRequest("/api/staff/stock-opname/forms","GET")).toBe(true);
+    for(const method of ["POST","PUT","PATCH","DELETE"])expect(isEmployeeFormRequest("/api/staff/stock-opname/forms",method)).toBe(false);
     for (const path of ["/staff/stock-opname", "/staff/receiving"]) {
       expect(isEmployeeFormRequest(path, "GET")).toBe(true);
       expect(isEmployeeFormRequest(path, "HEAD")).toBe(true);
@@ -35,7 +38,7 @@ describe("Employee-only public surface", () => {
     const response = await middleware(new NextRequest(`https://dashboard.example${path}`));
     expect(response.status).toBe(307); expect(response.headers.get("location")).toContain("/login?next=");
   });
-  it.each(["/api/items", "/api/products", "/api/stock-opname", "/api/receiving", "/api/cogs", "/api/users", "/api/staff/receiving/history"])("keeps %s private", async (path) => {
+  it.each(["/api/items", "/api/products", "/api/stock-opname", "/api/stock-opname/forms", "/api/stock-opname/forms/00000000-0000-4000-8000-000000000040", "/api/receiving", "/api/cogs", "/api/users", "/api/staff/receiving/history"])("keeps %s private", async (path) => {
     for (const method of ["GET", "POST"]) expect((await middleware(new NextRequest(`https://dashboard.example${path}`, { method }))).status).toBe(401);
   });
 });

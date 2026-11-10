@@ -87,3 +87,15 @@
 .management { background: transparent; min-height: 0; }
 .management .shell { --ink:#202428; --muted:#727981; --line:#e4e7eb; --paper:#f6f7f9; --orange:#bf3e1c; }
 .management .progress { top:62px; height:3px; }
+.formPicker { display:flex; align-items:flex-end; gap:12px; margin-bottom:18px; }
+.formPicker label { display:flex; flex-direction:column; gap:6px; flex:1; min-width:0; }
+.formPicker label>span { font-size:.8rem; font-weight:600; }
+.formPicker select { width:100%; min-width:0; padding:11px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); }
+.formPicker .refresh { margin:0; min-height:42px; color:var(--ink); }
+.dynamicSections { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); align-items:start; gap:16px; }
+.manyFields { grid-column:1/-1; }
+.manyFields .rows { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:24px; }
+.entryMessage { margin:16px 0 0; font-size:.85rem; }
+.previewShell { padding:20px; }
+.previewShell .progress { position:static; margin-bottom:15px; }
+@media(max-width:759px){.formPicker{align-items:stretch;flex-direction:column;gap:8px}.formPicker select{font-size:16px}.formPicker .refresh{align-self:flex-end;min-height:36px}.manyFields .rows{display:block}.dynamicSections{grid-template-columns:1fr}.previewShell{padding:14px}}

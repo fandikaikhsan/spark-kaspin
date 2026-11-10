@@ -21,6 +21,7 @@ function query(table:string) {
     lt:(key:string,value:string)=>{filters.push((row)=>row[key]!==null&&String(row[key])<value);return builder;},
     lte:(key:string,value:string)=>{filters.push((row)=>row[key]!==null&&String(row[key])<=value);return builder;},
     in:(key:string,values:unknown[])=>{filters.push((row)=>values.includes(row[key]));return builder;},
+    not:(key:string,operator:string,value:unknown)=>{if(operator!=="is")throw new Error("Unsupported test filter");filters.push(row=>row[key]!==value);return builder;},
     order:(field:string,options?:{ascending?:boolean})=>{sorting.push({field,ascending:options?.ascending!==false});return builder;},
     range:(a:number,b:number)=>{from=a;to=b;return builder;},
     limit:(count:number)=>{to=count-1;return builder;},
@@ -45,7 +46,7 @@ beforeEach(()=>{
     stores:[{id:store.id,active:true}],
     cogs_pos_mappings:[{store_id:store.id,item_code:"POS",product_id:"MEAL",output_quantity:1,output_uom:"porsi"}],
     cogs_count_mappings:[{store_id:store.id,field_key:"beef-shortplate",item_id:"BEEF",conversion:500,base_uom:"g"}],
-    stock_opnames:[{id:"OPEN",store_id:store.id,count_date:"2026-10-23",counted_at:stamp(23),counted_by:"Raka"},{id:"CLOSE",store_id:store.id,count_date:"2026-10-24",counted_at:stamp(24),counted_by:"Raka"},{id:"OTHER-COUNT",store_id:"STORE-B",count_date:"2026-10-24",counted_at:stamp(24,14),counted_by:"Raka"}],
+    stock_opnames:[{id:"OPEN",store_id:store.id,count_date:"2026-10-23",counted_at:stamp(23),counted_by:"Raka"},{id:"CLOSE",store_id:store.id,count_date:"2026-10-24",counted_at:stamp(24),counted_by:"Raka"},{id:"OTHER-COUNT",store_id:"STORE-B",count_date:"2026-10-24",counted_at:stamp(24,14),counted_by:"Raka"}].map(row=>({...row,cogs_eligible:true})),
     stock_opname_lines:[{stock_opname_id:"OPEN",section:"inventory",field_key:"beef-shortplate",item_id:"BEEF",quantity:3,uom:"Pack"},{stock_opname_id:"CLOSE",section:"inventory",field_key:"beef-shortplate",item_id:"BEEF",quantity:2,uom:"Pack"}],
     pos_transactions:[{store_id:store.id,transaction_code:"AT-OPEN",occurred_at:stamp(23)},{store_id:store.id,transaction_code:"IN",occurred_at:stamp(23,13)},{store_id:store.id,transaction_code:"AT-CLOSE",occurred_at:stamp(24)},{store_id:store.id,transaction_code:"AFTER",occurred_at:stamp(24,13)},{store_id:"STORE-B",transaction_code:"IN",occurred_at:stamp(24)}],
     pos_transaction_items:[line("POS","AT-OPEN"),line("POS","IN"),line("POS","AT-CLOSE"),line("POS","AFTER"),line("UNMAPPED","IN","STORE-B")],
@@ -55,6 +56,14 @@ beforeEach(()=>{
   };
 });
 describe("Consumption report loader",()=>{
+  it("does not use custom or altered form checks as legacy COGS boundaries",async()=>{
+    tables.stock_opnames.push({...tables.stock_opnames[1],id:"BEEF-CHECK",counted_at:stamp(24,15),cogs_eligible:false});
+    const report=await getCogsReport(store,"2026-10-24","2026-10-24");expect(report.closing?.id).toBe("CLOSE");expect(report.opening?.id).toBe("OPEN");expect(report.counts.map(count=>count.id)).toEqual(["CLOSE"]);
+  });
+  it("keeps unanswered count quantities unavailable instead of treating null as zero",async()=>{
+    tables.stock_opname_lines[1].quantity=null;
+    const report=await getCogsReport(store,"2026-10-24","2026-10-24");expect(report.rows[0].actual).toBeNull();expect(report.rows[0].issues.join()).toContain("missing");
+  });
   it("uses opening-exclusive/closing-inclusive events and isolates stores with repeated POS codes",async()=>{
     const report=await getCogsReport(store,"2026-10-24","2026-10-24");
     expect(report.opening?.id).toBe("OPEN");expect(report.closing?.id).toBe("CLOSE");expect(report.counts.map((count)=>count.id)).toEqual(["CLOSE"]);

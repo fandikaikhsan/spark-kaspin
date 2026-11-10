@@ -43,16 +43,16 @@ export async function saveStockOpname(input: StockOpnameInput, submittedBy: stri
   if (error) databaseError(error);
   return data as { id: string; replayed: boolean };
 }
-type Row = { id: string; store_id: string; count_date: string; counted_at: string | null; counted_by: string; submitted_at: string;
-  lines: { field_key: string; section: StockOpname["lines"][number]["section"]; name: string; uom: string | null; note: string; quantity: number | null; needs_restock: boolean | null }[] };
+type Row = { id: string; store_id: string; form_id: string | null; form_snapshot: {name?: string; sections?: {id:string;name:string}[]} | null; count_date: string; counted_at: string | null; counted_by: string; submitted_at: string;
+  lines: { field_key: string; section: string; section_name: string | null; position: number | null; name: string; uom: string | null; note: string; quantity: number | null; needs_restock: boolean | null }[] };
 export async function listStockOpnames(storeId?: string): Promise<StockOpname[]> {
-  let query = getSupabaseAdmin().from("stock_opnames").select("id,store_id,count_date,counted_at,counted_by,submitted_at,lines:stock_opname_lines(field_key,section,name,uom,note,quantity,needs_restock)")
+  let query = getSupabaseAdmin().from("stock_opnames").select("id,store_id,form_id,form_snapshot,count_date,counted_at,counted_by,submitted_at,lines:stock_opname_lines(field_key,section,section_name,position,name,uom,note,quantity,needs_restock)")
     .order("submitted_at", { ascending: false }).order("id", { ascending: false }).limit(10);
   if (storeId) query = query.eq("store_id", storeId);
   const { data, error } = await query;
   if (error) databaseError(error);
   const order = new Map(STOCK_FIELDS.map((field, index) => [field.key, index]));
-  return ((data || []) as unknown as Row[]).map((row) => ({ id: row.id, storeId: row.store_id, countDate: row.count_date, countedAt: row.counted_at, countedBy: row.counted_by, submittedAt: row.submitted_at,
-    lines: [...row.lines].sort((a, b) => (order.get(a.field_key) ?? 999) - (order.get(b.field_key) ?? 999)).map((line) => ({ key: line.field_key, section: line.section, name: line.name, uom: line.uom, note: line.note,
+  return ((data || []) as unknown as Row[]).map((row) => ({ id: row.id, storeId: row.store_id, formId: row.form_id, formName: row.form_snapshot?.name || "Daily stock opname", countDate: row.count_date, countedAt: row.counted_at, countedBy: row.counted_by, submittedAt: row.submitted_at,
+    lines: [...row.lines].sort((a, b) => (a.position ?? order.get(a.field_key) ?? 999) - (b.position ?? order.get(b.field_key) ?? 999)).map((line) => ({ key: line.field_key, section: line.section, sectionName: line.section_name || row.form_snapshot?.sections?.find(s=>s.id===line.section)?.name || line.section, name: line.name, uom: line.uom, note: line.note,
       quantity: line.quantity === null ? null : Number(line.quantity), needsRestock: line.needs_restock })) }));
 }

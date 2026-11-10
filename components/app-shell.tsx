@@ -18,7 +18,7 @@ export function AppShell({ children, stores, storeId, onStoreChange, user, statu
   const nav = useRef<HTMLElement>(null);
   const selected = storeId || search.get("store") || stores[0]?.id || "";
   const catalogue = ["/items", "/bases", "/products"].includes(pathname);
-  const inventory = ["/stock-opname", "/receiving"].includes(pathname);
+  const inventory = pathname.startsWith("/stock-opname") || pathname === "/receiving";
   useEffect(() => { setOpen(null); }, [pathname]);
   useEffect(() => {
     if (!open) return;
