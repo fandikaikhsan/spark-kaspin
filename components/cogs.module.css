@@ -1,12 +1,12 @@
-.panel { min-width:0; padding:23px; border:1px solid #e9e4dd; border-radius:15px; background:#fff; color:#292724; }
+.panel { min-width:0; padding:23px; border:1px solid #e9e4dd; border-radius:15px; background:var(--app-surface); color:#292724; }
 .heading { display:flex; align-items:center; justify-content:space-between; gap:15px; }
 .heading h2 { margin:0; font-size:16px; font-weight:600; }
 .heading h2 span { display:inline-block; margin-left:8px; padding:3px 7px; border-radius:5px; background:#f5f2ec; color:#81756a; font-size:10px; font-weight:500; vertical-align:middle; }
 .heading p { margin:6px 0 0; font-size:12px; color:#81786e; }
 .panel button { padding:7px 12px; background:#b64b20; color:#fff; border:1px solid #b64b20; border-radius:6px; font-size:12px; font-weight:550; cursor:pointer; }
 .panel button:disabled { opacity:.45; cursor:default; }
-.panel select,.panel input { box-sizing:border-box; min-height:35px; max-width:100%; border:1px solid #dfd9d1; border-radius:6px; background:#fff; color:#3b342d; padding:7px 9px; font-size:12px; }
-.interval { display:flex; align-items:center; gap:25px; flex-wrap:wrap; margin:20px 0 14px; padding:13px 15px; border-radius:9px; background:#f8f7f4; }
+.panel select,.panel input { box-sizing:border-box; min-height:35px; max-width:100%; border:1px solid #dfd9d1; border-radius:6px; background:var(--app-surface); color:#3b342d; padding:7px 9px; font-size:12px; }
+.interval { display:flex; align-items:center; gap:25px; flex-wrap:wrap; margin:20px 0 14px; padding:13px 15px; border-radius:9px; background:var(--app-paper); }
 .interval label { display:flex; flex-direction:column; gap:6px; font-size:11px; color:#7b7166; min-width:220px; }
 .interval div { flex:1; min-width:220px; }
 .interval small,.interval strong,.interval span { display:block; }
@@ -29,7 +29,7 @@
 .panel table { width:100%; min-width:870px; border-collapse:collapse; font-size:12px; font-variant-numeric:tabular-nums; }
 .panel th,.panel td { padding:10px 12px; text-align:right; border-bottom:1px solid #f0ece6; vertical-align:middle; }
 .panel th:first-child { text-align:left; min-width:170px; }
-.panel thead th { position:sticky; top:0; z-index:1; background:#f8f7f4; color:#82776c; font-weight:500; font-size:10px; white-space:nowrap; }
+.panel thead th { position:sticky; top:0; z-index:1; background:var(--app-paper); color:#82776c; font-weight:500; font-size:10px; white-space:nowrap; }
 .panel tbody th { font-weight:500; max-width:240px; }
 .panel tbody th small { display:block; color:#9a7860; font-size:10px; line-height:1.4; font-weight:400; padding-top:3px; }
 .panel tbody tr:last-child th,.panel tbody tr:last-child td { border-bottom:0; }

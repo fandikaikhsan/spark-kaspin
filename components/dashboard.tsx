@@ -117,11 +117,28 @@ export function Dashboard({ initialData, initialMode = "live", initialNow, user 
     setMode(next); setError(null); setReportError(null);
   }
 
+  function movePeriod(amount: -1 | 1) {
+    if (mode === "live") return;
+    let next: string;
+    if (mode === "monthly") {
+      const month = new Date(`${selectedDate.slice(0, 7)}-01T12:00:00Z`);
+      month.setUTCMonth(month.getUTCMonth() + amount);
+      next = month.toISOString().slice(0, 10);
+    } else next = addDays(selectedDate, amount);
+    if (next > clock.date) return;
+    setDate(next); setError(null); setReportError(null);
+  }
+
   return <AppShell stores={data.stores} storeId={storeId} user={user} onStoreChange={(id) => {
     const next = data.stores.find((store) => store.id === id);
     if (next) { const today = businessClock(next.timeZone).date; setStoreId(next.id); setDate(mode === "live" || date > today ? today : date); setError(null); setReportError(null); }
   }} status={<span className={styles.sync}><i className={mode === "live" && (syncAge === null || syncAge > 60) && data.source !== "demo" ? styles.staleDot : ""} />{syncText}</span>}>
-    <main><div className={styles.heading}><h1>Dashboard</h1><div className={styles.periodControls}><div className={styles.tabs} role="tablist" aria-label="Dashboard view">{(["live", "daily", "monthly"] as const).map((view) => <button type="button" key={view} id={`view-${view}`} role="tab" aria-selected={mode === view} aria-controls="dashboard-view" onClick={() => changeMode(view)}>{view === "live" && <i className={styles.liveDot} aria-hidden="true" />}{view[0].toUpperCase() + view.slice(1)}</button>)}</div><label className={styles.calendar}><span className="sr-only">{mode === "monthly" ? "Month" : "Business date"}</span><input type={mode === "monthly" ? "month" : "date"} value={mode === "monthly" ? selectedDate.slice(0, 7) : selectedDate} max={mode === "monthly" ? clock.date.slice(0, 7) : clock.date} onChange={(event) => { if (!event.target.value) return; const next = mode === "monthly" ? `${event.target.value}-01` : event.target.value; if (mode === "live" && next !== clock.date) setMode("daily"); setDate(next); setError(null); setReportError(null); }} /></label><button className={styles.refresh} type="button" aria-label="Refresh dashboard" title="Refresh dashboard" disabled={loading} onClick={() => setRefreshKey((key) => key + 1)}><Icon name="refresh" /></button></div></div>
+    <main><div className={styles.heading}><h1>Dashboard</h1><div className={styles.periodControls}><div className={styles.tabs} role="tablist" aria-label="Dashboard view">{(["live", "daily", "monthly"] as const).map((view) => <button type="button" key={view} id={`view-${view}`} role="tab" aria-selected={mode === view} aria-controls="dashboard-view" onClick={() => changeMode(view)}>{view === "live" && <i className={styles.liveDot} aria-hidden="true" />}{view[0].toUpperCase() + view.slice(1)}</button>)}</div>
+      <div className={styles.calendar}>
+        {mode !== "live" && <button className={styles.periodArrow} type="button" aria-label={mode === "monthly" ? "Previous month" : "Previous day"} title={mode === "monthly" ? "Previous month" : "Previous day"} onClick={() => movePeriod(-1)}><Icon name="chevronLeft" /></button>}
+        <label><span className="sr-only">{mode === "monthly" ? "Month" : "Business date"}</span><input type={mode === "monthly" ? "month" : "date"} value={mode === "monthly" ? selectedDate.slice(0, 7) : selectedDate} max={mode === "monthly" ? clock.date.slice(0, 7) : clock.date} onChange={(event) => { if (!event.target.value) return; const next = mode === "monthly" ? `${event.target.value}-01` : event.target.value; if (mode === "live" && next !== clock.date) setMode("daily"); setDate(next); setError(null); setReportError(null); }} /></label>
+        {mode !== "live" && <button className={styles.periodArrow} type="button" aria-label={mode === "monthly" ? "Next month" : "Next day"} title={mode === "monthly" ? "Next month" : "Next day"} disabled={mode === "monthly" ? selectedDate.slice(0, 7) >= clock.date.slice(0, 7) : selectedDate >= clock.date} onClick={() => movePeriod(1)}><Icon name="chevronRight" /></button>}
+      </div><button className={styles.refresh} type="button" aria-label="Refresh dashboard" title="Refresh dashboard" disabled={loading} onClick={() => setRefreshKey((key) => key + 1)}><Icon name="refresh" /></button></div></div>
       {data.source === "demo" && <div className={styles.notice}>Sample data · connect Supabase and sync transactions to see live sales.</div>}
       {error && <div className={styles.error} role="alert">{error}</div>}
       {reportError && <div className={styles.notice} role="status">Period details unavailable: {reportError} <button type="button" onClick={() => setRefreshKey((key) => key + 1)}>Retry</button></div>}

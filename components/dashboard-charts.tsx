@@ -15,16 +15,19 @@ export const sum = (values: number[]) => values.reduce((total, value) => total +
 export const hours = BUSINESS_HOURS;
 export const dateLabel = (date: string, options?: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", options || { day: "numeric", month: "short" }).format(new Date(`${date}T12:00:00Z`));
 
-type IconName = "chart" | "boxes" | "cart" | "book" | "settings" | "logout" | "pin" | "refresh" | "package" | "receipt" | "wallet" | "plus";
+type IconName = "chart" | "boxes" | "cart" | "book" | "people" | "settings" | "logout" | "pin" | "refresh" | "package" | "receipt" | "wallet" | "plus" | "chevronLeft" | "chevronRight";
 export function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
     chart: <path d="M4 4v16h16M7 14l4-5 4 3 5-7" />,
     boxes: <><path d="m12 3 9 5v9l-9 5-9-5V8l9-5ZM3 8l9 5 9-5M12 13v9" /><path d="m7.5 5.5 9 5v4l-3 1.7v-4l-9-5" /></>,
     cart: <><path d="M3 4h2l2.5 11H19l2-8H6" /><circle cx="9" cy="20" r="1" /><circle cx="18" cy="20" r="1" /></>,
     book: <path d="M12 6v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v15c-4-1-6 0-9 2-3-2-5-3-9-2V4Z" />,
+    people: <><circle cx="9" cy="7" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-4-5.65" /></>,
     settings: <><path d="m9.5 3-.6 2.2-1.5.9-2.2-.6-2.5 4.3 1.6 1.6v1.8l-1.6 1.6 2.5 4.3 2.2-.6 1.5.9.6 2.2h5l.6-2.2 1.5-.9 2.2.6 2.5-4.3-1.6-1.6v-1.8l1.6-1.6-2.5-4.3-2.2.6-1.5-.9-.6-2.2h-5Z" /><circle cx="12" cy="12" r="3" /></>,
     logout: <><path d="M9 4H4v16h5M14 8l4 4-4 4M8 12h10" /></>,
     plus: <path d="M12 5v14M5 12h14" />,
+    chevronLeft: <path d="m14 6-6 6 6 6" />,
+    chevronRight: <path d="m10 6 6 6-6 6" />,
     pin: <><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2" /></>,
     refresh: <path d="M20 8V3l-3 3a8 8 0 1 0 2 10M20 3h-5" />,
     package: <path d="m12 2 9 5-9 5-9-5 9-5ZM3 7v10l9 5 9-5V7M12 12v10M7 5l9 5" />,
