@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, allocation, clippedMinutes, fillToTarget, fragments, mondayOf, moveShift, plannerDirty, shiftRange, validMonday, validPlacement, type PlanShift } from "@/lib/staffing/schedule";
+import { schedulePaint, sessionTimes, shiftCaption, addDays, allocation, clippedMinutes, fillToTarget, fragments, mondayOf, moveShift, plannerDirty, shiftRange, validMonday, validPlacement, type PlanShift } from "@/lib/staffing/schedule";
 import type { Staff } from "@/lib/staffing/model";
 const week = "2026-11-09"; const zone = "Asia/Jakarta";
 const staff: Staff[] = [{id:"alice",code:"A",full_name:"Alice",home_store_id:"store",active:true,telegram_linked:false},{id:"bob",code:"B",full_name:"Bob",home_store_id:"store",active:true,telegram_linked:false}];
@@ -60,4 +60,26 @@ describe("weekly timetable planning",()=>{
     const a=shift("a",480,960),b=shift("b",1920,2400);expect(plannerDirty([b,a],[a,b])).toBe(false);
     expect(plannerDirty([a],[a,b])).toBe(true);expect(plannerDirty([moveShift(a,510,990,week,zone),b],[a,b])).toBe(true);
   });
+});
+
+describe("schedule sessions and roles", () => {
+ it("uses the branch timezone for S4 overnight and keeps its color on both dates", () => {
+  const times = sessionTimes(week, { code: "S4", starts_at: "18:00", ends_at: "02:00" }, "Asia/Makassar");
+  expect(times).toEqual({ starts_at: "2026-11-09T10:00:00.000Z", ends_at: "2026-11-09T18:00:00.000Z" });
+  expect(schedulePaint(1080, 1440, "S4")).toEqual(schedulePaint(0, 120, "S4"));
+  expect(["S1", "S2", "S3", "S4", "S5"].map(s => schedulePaint(0, 60, s).fill)).toEqual(["#ffe45c", "#65cfe3", "#ffad59", "#8d5cf4", "#183f70"]);
+ });
+ it("keeps a session when moved to another day and clears it for custom hours", () => {
+  const s = { ...shift("a", 1080, 1560), session_code: "S4", session_start: "18:00", session_end: "02:00", role_ids: ["cs", "lp"], role_names: ["Cs", "Lp"] };
+  expect(moveShift(s, 2520, 3000, week, zone).session_code).toBe("S4");
+  expect(moveShift(s, 1080, 1590, week, zone).session_code).toBeNull();
+  expect(moveShift(s, 1080, 1590, week, zone).role_ids).toEqual(["cs", "lp"]);
+  expect(shiftCaption(s)).toBe("S4 · Cs · Lp");
+ });
+ it("tracks metadata-only edits as dirty and treats role order as irrelevant", () => {
+  const s = shift("a", 480, 960);
+  expect(plannerDirty([{ ...s, role_ids: ["cs"] }], [s])).toBe(true);
+  expect(plannerDirty([{ ...s, session_code: "S2" }], [s])).toBe(true);
+  expect(plannerDirty([{ ...s, role_ids: ["cs", "lp"] }], [{ ...s, role_ids: ["lp", "cs"] }])).toBe(false);
+ });
 });

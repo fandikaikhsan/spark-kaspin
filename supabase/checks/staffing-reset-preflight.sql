@@ -13,7 +13,8 @@ with tables_checked as (
     case
       when c.relname in (
         'staffing_regions', 'staffing_store_regions',
-        'staffing_manager_regions', 'staffing_groups'
+        'staffing_manager_regions', 'staffing_groups',
+        'staffing_schedule_roles', 'staffing_schedule_sessions'
       ) then 'preserve_organization_and_group_setup'
       when left(c.relname, 9) = 'staffing_' then 'review_for_staffing_reset'
       else 'preserve'

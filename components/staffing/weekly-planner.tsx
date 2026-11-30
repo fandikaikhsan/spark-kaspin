@@ -5,7 +5,8 @@ import { ArrowIcon, Modal } from "./modal";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type FormEvent } from "react";
 import { localTime, storeInstant, type StaffingStore, type Staff } from "@/lib/staffing/model";
-import { schedulePaint, addDays, allocation, clippedMinutes, conflictFor, DAY_MINUTES, fillToTarget, fragments, hoursLabel, mondayOf, moveShift, plannerDirty, shiftRange, SNAP_MINUTES, timeLabel, validPlacement, WEEK_MINUTES, type PlanShift, type ScheduleWeek } from "@/lib/staffing/schedule";
+import { ScheduleSettingsEditor } from "./schedule-settings-editor";
+import { SESSION_COLORS, sessionTimes, shiftCaption, schedulePaint, addDays, allocation, clippedMinutes, conflictFor, DAY_MINUTES, fillToTarget, fragments, hoursLabel, mondayOf, moveShift, plannerDirty, shiftRange, SNAP_MINUTES, timeLabel, validPlacement, WEEK_MINUTES, type PlanShift, type ScheduleWeek, type ScheduleRole, type ScheduleSession } from "@/lib/staffing/schedule";
 
 const DAY_NAMES = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 const FULL_DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
@@ -19,18 +20,22 @@ function dateLabel(date: string) { return dates.format(new Date(`${date}T00:00:0
 
 type Gesture = { id: string; pointerId: number; mode: "move" | "start" | "end"; original: PlanShift; startX: number; startY: number; fragmentDay: number; scrollTop: number; moved: boolean };
 
-function ShiftEditor({ shift, week, zone, staff, onSave, onRemove }: { staff: Staff[]; shift: PlanShift; week: string; zone: string; onSave: (shift: PlanShift) => void; onRemove: () => void }) {
+function ShiftEditor({ shift, week, zone, staff, roles, sessions, onSave, onRemove }: { roles: ScheduleRole[]; sessions: ScheduleSession[]; staff: Staff[]; shift: PlanShift; week: string; zone: string; onSave: (shift: PlanShift) => void; onRemove: () => void }) {
+  const [session, setSession] = useState(shift.session_code || "");
+  const [roleIds, setRoleIds] = useState(shift.role_ids || []);
   const [label, setLabel] = useState(shift.label);
   const [staffId, setStaffId] = useState(shift.staff_id);
   const [changingStaff, setChangingStaff] = useState(false);
   const [day, setDay] = useState(localTime(shift.starts_at, zone).slice(0, 10));
   const [start, setStart] = useState(timeLabel(shift.starts_at, zone));
   const [end, setEnd] = useState(timeLabel(shift.ends_at, zone));
-  useEffect(() => { setStaffId(shift.staff_id); setLabel(shift.label); setDay(localTime(shift.starts_at, zone).slice(0, 10)); setStart(timeLabel(shift.starts_at, zone)); setEnd(timeLabel(shift.ends_at, zone)); }, [shift.id, shift.staff_id, shift.label, shift.starts_at, shift.ends_at, zone]);
+  useEffect(() => { setSession(shift.session_code || ""); setRoleIds(shift.role_ids || []); setStaffId(shift.staff_id); setLabel(shift.label); setDay(localTime(shift.starts_at, zone).slice(0, 10)); setStart(timeLabel(shift.starts_at, zone)); setEnd(timeLabel(shift.ends_at, zone)); }, [shift.id, shift.staff_id, shift.label, shift.starts_at, shift.ends_at, shift.session_code, shift.role_ids, zone]);
   const locked = shift.locked || !shift.editable;
+  const currentSession = sessions.find(s => s.code === session);
+  const savedHours = session === shift.session_code && currentSession && (start !== currentSession.starts_at || end !== currentSession.ends_at);
   function submit(event: FormEvent) {
     event.preventDefault();
-    try { onSave({ ...shift, staff_id: staffId, full_name: staff.find(person => person.id === staffId)?.full_name || shift.full_name, label: label.trim(), starts_at: storeInstant(`${day}T${start}`, zone), ends_at: storeInstant(`${addDays(day, end <= start ? 1 : 0)}T${end}`, zone) }); }
+    try { onSave({ ...shift, staff_id: staffId, full_name: staff.find(person => person.id === staffId)?.full_name || shift.full_name, label: label.trim(), session_code: session || null, session_start: session ? start : null, session_end: session ? end : null, role_ids: roleIds, role_names: roleIds.map(id => shift.role_names?.[shift.role_ids?.indexOf(id) ?? -1] || roles.find(role => role.id === id)?.name || ""), starts_at: storeInstant(`${day}T${start}`, zone), ends_at: storeInstant(`${addDays(day, end <= start ? 1 : 0)}T${end}`, zone) }); }
     catch { /* Native required controls prevent incomplete values. */ }
   }
   return <section className="planner-selection" aria-labelledby="selected-shift-title">
@@ -38,10 +43,13 @@ function ShiftEditor({ shift, week, zone, staff, onSave, onRemove }: { staff: St
     {locked ? <p className="planner-muted">{shift.locked ? "Shift ini sudah memiliki proses atau catatan absensi. Gunakan koreksi absensi bila diperlukan." : "Penugasan ini berasal dari minggu sebelumnya atau staff di luar cakupan pengelolaanmu."}</p> : <form onSubmit={submit} className="planner-fields">
       <button className="planner-secondary" type="button" onClick={() => setChangingStaff(value => !value)}>Tukar / ganti staff</button>
       {changingStaff && <label>Staff pengganti<select value={staffId} onChange={event => setStaffId(event.target.value)}>{staff.map(person => <option key={person.id} value={person.id}>{person.full_name}{person.id === shift.staff_id ? " (saat ini)" : ""}</option>)}</select><small>Penugasan dipindahkan ke staff terpilih saat Commit. Penugasan staff lain tidak ikut ditukar.</small></label>}
+      <label>Sesi<select value={session} onChange={event => { const preset = sessions.find(s => s.code === event.target.value); setSession(preset?.code || ""); if (preset) { setStart(preset.starts_at); setEnd(preset.ends_at); } }}><option value="">Jam khusus (tanpa sesi)</option>{sessions.map(s => <option key={s.code} value={s.code}>{s.code} · {s.starts_at}–{s.ends_at}{s.ends_at <= s.starts_at ? " (+1 hari)" : ""}</option>)}</select></label>
+      {savedHours && <p className="planner-muted">Sesi ini memakai jam tersimpan {shift.session_start?.slice(0, 5)}–{shift.session_end?.slice(0, 5)}. <button className="planner-secondary" type="button" onClick={() => { setStart(currentSession.starts_at); setEnd(currentSession.ends_at); }}>Pakai jam {session} terbaru</button></p>}
+      <fieldset className="planner-role-options"><legend>Peran (opsional, boleh lebih dari satu)</legend>{[...roles, ...(shift.role_ids || []).filter(id => !roles.some(r => r.id === id)).map(id => ({ id, name: `${shift.role_names?.[shift.role_ids!.indexOf(id)]} (diarsipkan)` }))].map(role => <label className="planner-checkbox" key={role.id}><input type="checkbox" checked={roleIds.includes(role.id)} onChange={event => setRoleIds(event.target.checked ? [...roleIds, role.id] : roleIds.filter(id => id !== role.id))} disabled={!roleIds.includes(role.id) && roleIds.length >= 10} />{role.name}</label>)}{!roles.length && !roleIds.length && <p className="planner-muted">Belum ada peran. Tambahkan melalui Atur sesi &amp; peran.</p>}</fieldset>
       <label>Nama shift<input value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={80} /></label>
       <label>Hari shift<select value={day} onChange={(e) => setDay(e.target.value)}>{DAY_NAMES.map((name, i) => <option key={name} value={addDays(week, i)}>{name}, {dateLabel(addDays(week, i))}</option>)}</select></label>
-      <div className="planner-time-fields"><label>Mulai<input type="time" step={60} value={start} onChange={(e) => setStart(e.target.value)} required /></label><label>Selesai<input type="time" step={60} value={end} onChange={(e) => setEnd(e.target.value)} required /></label></div>
-      <p className="planner-muted">Jika selesai ≤ mulai, shift berakhir hari berikutnya.</p>
+      <div className="planner-time-fields"><label>Mulai<input type="time" step={60} value={start} onChange={(e) => { setStart(e.target.value); setSession(""); }} required /></label><label>Selesai<input type="time" step={60} value={end} onChange={(e) => { setEnd(e.target.value); setSession(""); }} required /></label></div>
+      <p className="planner-muted">Jika selesai ≤ mulai, shift berakhir hari berikutnya. Terapkan pilihan ke draft, lalu Commit jadwal untuk menyimpan.</p>
       <button className="planner-secondary" type="submit">Terapkan ke draft</button>
       <button className="planner-delete" type="button" onClick={onRemove}>Hapus dari draft</button>
     </form>}
@@ -68,6 +76,8 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
   const [targetHours, setTargetHours] = useState(40);
   const [durationHours, setDurationHours] = useState(8);
   const [defaultStart, setDefaultStart] = useState("08:00");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [newSession, setNewSession] = useState("");
   const [randomOpen, setRandomOpen] = useState(false);
   const [randomDays, setRandomDays] = useState([0, 1, 2, 3, 4, 5]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -141,7 +151,8 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
   function addStaff(person: Staff, day: number, startMinute: number) {
     const from = day * DAY_MINUTES + startMinute;
     const candidate = moveShift({ id: `draft-${crypto.randomUUID()}`, staff_id: person.id, full_name: person.full_name, store_id: storeId, label: "Shift", starts_at: "", ends_at: "", editable: true, locked: false, persisted: false }, from, from + durationHours * 60, week, zone);
-    saveCandidate(candidate);
+    const preset = data?.sessions?.find(s => s.code === newSession) || data?.sessions?.find(s => { const t = sessionTimes(addDays(week, day), s, zone); return Date.parse(t.starts_at) === Date.parse(candidate.starts_at) && Date.parse(t.ends_at) === Date.parse(candidate.ends_at); });
+    saveCandidate(preset ? { ...candidate, ...sessionTimes(addDays(week, day), preset, zone), session_code: preset.code, session_start: preset.starts_at, session_end: preset.ends_at } : candidate);
   }
   function pointerStart(event: ReactPointerEvent<HTMLElement>, shift: PlanShift, fragmentDay: number, mode: Gesture["mode"]) {
     if (saving || shift.locked || !shift.editable || event.button !== 0) { setSelected(shift.id); return; }
@@ -190,7 +201,7 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
     if (!ready || !dirty || conflicts.length) return;
     setSaving(true); setError(""); setNotice("");
     try {
-      const response = await fetch("/api/staffing/schedule", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ store_id: storeId, week_start: week, version: data.version, shifts: draft.filter((shift) => { const [start] = shiftRange(shift, week, zone); return start >= 0 && start < WEEK_MINUTES; }).map((s) => ({ id: s.persisted ? s.id : null, staff_id: s.staff_id, label: s.label, starts_at: s.starts_at, ends_at: s.ends_at })) }) });
+      const response = await fetch("/api/staffing/schedule", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ store_id: storeId, week_start: week, version: data.version, shifts: draft.filter((shift) => { const [start] = shiftRange(shift, week, zone); return start >= 0 && start < WEEK_MINUTES; }).map((s) => ({ id: s.persisted ? s.id : null, staff_id: s.staff_id, label: s.label, starts_at: s.starts_at, ends_at: s.ends_at, session_code: s.session_code || null, role_ids: s.role_ids || [] })) }) });
       if (response.status === 401) { window.location.assign("/login?next=/staffing/schedule"); return; }
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Commit gagal. Draft belum disimpan.");
@@ -206,7 +217,7 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
       <nav className="planner-toolbar-nav" aria-label="Navigasi jadwal"><Link className="planner-secondary" href="/staffing/schedule" onClick={(e)=>{if(!discardAllowed())e.preventDefault();}}>Jadwal committed</Link><Link className="planner-secondary" href="/staffing" onClick={(e)=>{if(!discardAllowed())e.preventDefault();}}>Overview</Link></nav>
       <label>Store<select value={storeId} disabled={saving || loading} onChange={(event) => { if (discardAllowed()) { setData(null); setStoreId(event.target.value); } }}>{!stores.length && <option value="">Belum ada store ber-region</option>}{stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       <div className="planner-week-nav"><button type="button" aria-label="Minggu sebelumnya" disabled={saving || loading} onClick={() => changeWeek(addDays(week, -7))}><ArrowIcon direction="left" /></button><label>Minggu mulai<input type="date" value={week} disabled={saving || loading} onChange={(event) => { if (event.target.value) changeWeek(mondayOf(event.target.value)); }} /></label><button type="button" aria-label="Minggu berikutnya" disabled={saving || loading} onClick={() => changeWeek(addDays(week, 7))}><ArrowIcon /></button><button type="button" disabled={saving || loading} onClick={() => changeWeek(mondayOf(today))}>Minggu ini</button></div>
-      <span className="planner-timezone">{storeZoneLabel(zone)}</span>
+      <span className="planner-timezone">{storeZoneLabel(zone)}</span><button type="button" className="planner-secondary" disabled={!ready || loading || saving || dirty} title={dirty ? "Commit atau batalkan draft sebelum mengubah pengaturan" : "Pengaturan khusus store ini"} onClick={() => setSettingsOpen(true)}>Atur sesi &amp; peran</button>
       <div className="planner-save-actions"><span className={`planner-draft-status ${dirty ? "is-dirty" : ""}`}>{!ready ? "Belum dimuat" : dirty ? "● Draft belum disimpan" : "✓ Tersimpan"}</span><button type="button" className="planner-secondary" disabled={!history.length || saving || loading} onClick={() => { const previous = history[history.length - 1]; setHistory(history.slice(0, -1)); setDraft(previous); draftRef.current = previous; setPreview(null); }}>Undo</button><button type="button" className="planner-secondary" disabled={saving || loading || !storeId} onClick={() => { if (discardAllowed()) setReload((n) => n + 1); }}>Muat ulang</button><button className="planner-primary" type="button" onClick={commit} disabled={!dirty || !ready || saving || loading || !!conflicts.length || !!preview}>{saving ? "Menyimpan…" : "Commit jadwal"}</button></div>
     </section>
     {error && <p className="planner-alert is-error" role="alert">{error}</p>}{notice && <p className="planner-alert" role="status">{notice}</p>}
@@ -215,7 +226,7 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
     {ready && !loading && <div className={`planner-layout ${saving ? "is-saving" : ""}`}>
       <aside className="planner-roster" aria-label="Daftar staff">
         <div className="planner-section-heading"><h2>Staff</h2><span>{roster.length} orang</span></div>
-        <p className="planner-muted">Drag kartu ke hari dan jam yang diinginkan.</p>
+        <p className="planner-muted">Drag kartu ke hari dan jam yang diinginkan, lalu pilih sesi dan peran di panel kanan.</p><label className="planner-search">Sesi saat menambah<select value={newSession} onChange={e => setNewSession(e.target.value)}><option value="">Ikuti jam drop</option>{(data.sessions || []).map(s => <option key={s.code} value={s.code}>{s.code} · {s.starts_at}–{s.ends_at}</option>)}</select></label>
         <label className="planner-search">Cari staff<input placeholder="Nama atau kode staff" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
         <label className="planner-checkbox"><input type="checkbox" checked={allRegion} onChange={(e) => setAllRegion(e.target.checked)} />Staff dari seluruh region akses</label>
         <div className="planner-roster-list">
@@ -251,10 +262,10 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
               }}>
                 {pieces.filter((piece) => piece.day === day).map((piece) => {
                   const shift = piece.shift;
-                  const paint = schedulePaint(piece.start, piece.end);
+                  const paint = schedulePaint(piece.start, piece.end, shift.session_code);
                   const locked = shift.locked || !shift.editable;
                   const invalid = !!preview && preview.id === shift.id && !!validPlacement(preview, draft, busy, week, zone);
-                  return <div role="button" tabIndex={0} aria-label={`${shift.full_name}, ${FULL_DAYS[day]}, ${timeLabel(shift.starts_at, zone)} sampai ${timeLabel(shift.ends_at, zone)}${locked ? ", terkunci" : ""}`} aria-pressed={selected === shift.id} key={`${shift.id}-${day}`} className={`planner-shift ${selected === shift.id ? "is-selected" : ""} ${locked ? "is-locked" : ""} ${invalid ? "is-invalid" : ""} ${!shift.persisted ? "is-new" : ""}`} style={{ top: piece.start * PIXELS_PER_MINUTE + 1, height: Math.max(19, (piece.end - piece.start) * PIXELS_PER_MINUTE - 2), left: `calc(${piece.lane / piece.lanes * 100}% + 3px)`, width: `calc(${100 / piece.lanes}% - 6px)`, "--person-color": paint.edge, "--shift-fill": paint.fill } as CSSProperties} title={`${shift.full_name}\n${shift.label}\n${localTime(shift.starts_at, zone)} – ${localTime(shift.ends_at, zone)}\n${locked ? "Terkunci" : "Drag untuk pindah, atau pilih untuk mengedit"}`} onPointerDown={(e) => pointerStart(e, shift, day, "move")} onClick={() => setSelected(shift.id)} onKeyDown={(e) => {
+                  return <div role="button" tabIndex={0} aria-label={`${shift.full_name}, ${FULL_DAYS[day]}, ${shiftCaption(shift)}, ${timeLabel(shift.starts_at, zone)} sampai ${timeLabel(shift.ends_at, zone)}${locked ? ", terkunci" : ""}`} aria-pressed={selected === shift.id} key={`${shift.id}-${day}`} className={`planner-shift ${selected === shift.id ? "is-selected" : ""} ${locked ? "is-locked" : ""} ${invalid ? "is-invalid" : ""} ${!shift.persisted ? "is-new" : ""}`} style={{ top: piece.start * PIXELS_PER_MINUTE + 1, height: Math.max(19, (piece.end - piece.start) * PIXELS_PER_MINUTE - 2), left: `calc(${piece.lane / piece.lanes * 100}% + 3px)`, width: `calc(${100 / piece.lanes}% - 6px)`, "--person-color": paint.edge, "--shift-fill": paint.fill } as CSSProperties} title={`${shift.full_name}\n${shiftCaption(shift)}\n${localTime(shift.starts_at, zone)} – ${localTime(shift.ends_at, zone)}\n${locked ? "Terkunci" : "Drag untuk pindah, atau pilih untuk mengedit"}`} onPointerDown={(e) => pointerStart(e, shift, day, "move")} onClick={() => setSelected(shift.id)} onKeyDown={(e) => {
                     if (e.target !== e.currentTarget) return;
                     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(shift.id); }
                     if (locked || saving) return;
@@ -263,7 +274,7 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
                     if (e.key === "Delete") { e.preventDefault(); changeDraft(draft.filter((s) => s.id !== shift.id)); setSelected(null); }
                   }}>
                     {!locked && !piece.continued && <button type="button" className="planner-resize is-top" aria-label={`Ubah jam mulai ${shift.full_name}`} onPointerDown={(e) => pointerStart(e, shift, day, "start")} onClick={(e) => e.stopPropagation()} />}
-                    <div className="planner-shift-caption"><strong>{piece.continued ? "↳ " : ""}{shift.full_name}</strong><span>{timeLabel(shift.starts_at, zone)}–{timeLabel(shift.ends_at, zone)}{piece.continues ? " ↪" : ""}</span><small>{locked ? "Terkunci" : shift.label}</small>{shift.replaced_staff_name && <small>Menggantikan {shift.replaced_staff_name}</small>}</div>
+                    <div className="planner-shift-caption"><strong>{piece.continued ? "↳ " : ""}{shift.full_name}</strong><span>{timeLabel(shift.starts_at, zone)}–{timeLabel(shift.ends_at, zone)}{piece.continues ? " ↪" : ""}</span><small>{shiftCaption(shift)}{locked ? " · Terkunci" : ""}</small>{shift.replaced_staff_name && <small>Menggantikan {shift.replaced_staff_name}</small>}</div>
                     {!locked && !piece.continues && <button type="button" className="planner-resize is-bottom" aria-label={`Ubah jam selesai ${shift.full_name}`} onPointerDown={(e) => pointerStart(e, shift, day, "end")} onClick={(e) => e.stopPropagation()} />}
                   </div>;
                 })}
@@ -277,7 +288,7 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
         <div className="planner-summary-scroll">
         <p className="planner-kicker">Ringkasan store</p><div className="planner-total"><strong>{hoursLabel(totalMinutes)}</strong><span>jam minggu ini</span></div>
         <div className="planner-summary-counts"><span><b>{shown.length}</b> shift</span><span><b>{new Set(shown.map((s) => s.staff_id)).size}</b> staff</span></div>
-        {selectedShift && <ShiftEditor staff={data.staff} shift={selectedShift} week={week} zone={zone} onSave={saveCandidate} onRemove={() => { changeDraft(draft.filter((s) => s.id !== selectedShift.id)); setSelected(null); }} />}
+        {selectedShift && <ShiftEditor roles={data.roles || []} sessions={data.sessions || []} staff={data.staff} shift={selectedShift} week={week} zone={zone} onSave={saveCandidate} onRemove={() => { changeDraft(draft.filter((s) => s.id !== selectedShift.id)); setSelected(null); }} />}
         <div className="planner-daily-summary">{DAY_NAMES.map((name, day) => {
           const dayPieces = pieces.filter((p) => p.day === day);
           const mins = dayPieces.reduce((sum, p) => sum + p.end - p.start, 0);
@@ -288,6 +299,8 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
         <div className="planner-fill-action"><p className="planner-remaining"><strong>{hoursLabel(remaining)} jam</strong> target daftar belum terisi</p><button type="button" className="planner-random-button" disabled={saving || !roster.length} onClick={() => setRandomOpen(true)}>Isi sisa target <ArrowIcon /></button></div>
       </aside>
     </div>}
+    {ready && !loading && <div className="planner-session-legend" aria-label="Warna sesi">{(data.sessions || []).map(s => <span key={s.code}><i style={{ background: SESSION_COLORS[s.code]?.color }} />{s.code} {s.starts_at}–{s.ends_at}{s.ends_at <= s.starts_at ? " (+1)" : ""}</span>)}<small>Jam khusus memakai warna berdasarkan jam.</small></div>}
+    {settingsOpen && ready && <ScheduleSettingsEditor store={data.store} settings={{ roles: data.roles || [], sessions: data.sessions || [], settings_version: data.settings_version || "" }} onClose={() => setSettingsOpen(false)} onSaved={() => { setSettingsOpen(false); setReload(n => n + 1); setNotice("Sesi dan peran store diperbarui. Jadwal tersimpan tetap memakai penugasan sebelumnya."); }} />}
     {randomOpen && ready && !loading && <Modal title="Isi sisa target" description={`${stores.find(store => store.id === storeId)?.name} · ${dateLabel(week)} – ${dateLabel(addDays(week, 6))}`} className="planner-fill-modal" onClose={() => setRandomOpen(false)}>
       <form className="planner-fill-form" onSubmit={event => { event.preventDefault(); randomFill(); setRandomOpen(false); }}>
         <p className="planner-muted">Random untuk {roster.length} staff pada daftar. Penugasan lain ikut dihitung ke target.</p><div className="planner-fields"><label>Target jam / staff<input type="number" min={0.5} max={168} step={0.5} value={targetHours} onChange={(e) => setTargetHours(Math.min(168, Math.max(0, Number(e.target.value))))} /></label><div className="planner-time-fields"><label>Mulai default<input type="time" step={1800} required value={defaultStart} onChange={(e) => setDefaultStart(e.target.value)} /></label><label>Durasi (jam)<input type="number" min={0.5} max={24} step={0.5} value={durationHours} onChange={(e) => setDurationHours(Math.min(24, Math.max(0.5, Number(e.target.value))))} /></label></div><fieldset className="planner-random-days"><legend>Hari yang boleh diisi</legend>{DAY_NAMES.map((name, day) => <label key={name}><input type="checkbox" checked={randomDays.includes(day)} onChange={(e) => setRandomDays(e.target.checked ? [...randomDays, day] : randomDays.filter((d) => d !== day))} /><span>{name}</span></label>)}</fieldset></div><p className="planner-remaining"><strong>{hoursLabel(remaining)} jam</strong> target daftar belum terisi</p><p className="planner-muted">Random mengisi maksimal satu shift per hari tanpa menimpa jadwal yang ada. Hasil ditambahkan ke draft, lalu disimpan melalui Commit jadwal.</p>

@@ -1002,3 +1002,16 @@ input[type="date"] {
 .ops-activity-week-nav>.ops-icon-button { align-self:flex-end; flex-shrink:0; }
 .ops-activity-scope>p strong { color:var(--ink); font-size:.8rem; }
 @media(max-width:600px) { .ops-activity-week-nav{width:100%}.ops-activity-week-nav>label{flex:1} }
+
+.planner-role-options,.planner-settings-fields { display:grid;gap:12px;border:1px solid var(--border,#d8ddd8);border-radius:8px;padding:14px;min-width:0;margin:0; }
+.planner-role-options legend,.planner-settings-fields legend { font-size:.72rem;font-weight:700;padding:0 5px; }
+.planner-role-options label { font-size:.75rem; }
+.planner-session-legend { display:flex;gap:14px;flex-wrap:wrap;padding:12px 0;font-size:.72rem;align-items:center; }
+.planner-session-legend>span { display:flex;align-items:center;gap:5px; }
+.planner-session-legend i,.planner-session-row i { display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle;margin-right:4px; }
+.planner-settings-modal { width:min(680px,calc(100vw - 32px)); }
+.planner-session-row { display:grid;grid-template-columns:55px 1fr 1fr 100px;gap:10px;align-items:center; }
+.planner-session-row small { font-size:.68rem; }
+.planner-role-row { display:flex;align-items:flex-end;gap:10px; }
+.planner-role-row label { flex:1; }
+@media(max-width:600px) { .planner-session-row { grid-template-columns:42px 1fr 1fr; }.planner-session-row small { grid-column:2 / -1; } }

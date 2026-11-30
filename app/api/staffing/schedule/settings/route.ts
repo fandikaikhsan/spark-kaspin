@@ -1,0 +1,16 @@
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { staffingActor, staffingResponse, StaffingError } from "@/lib/staffing/service";
+export const dynamic = "force-dynamic";
+export async function POST(request: Request) {
+  try {
+    const origin = request.headers.get("origin");
+    if ((origin && new URL(origin).host !== new URL(request.url).host) || !request.headers.get("content-type")?.startsWith("application/json")) throw new StaffingError("Invalid request origin or content type", 403);
+    const body = await request.json();
+    if (!body || typeof body !== "object" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.store_id || "") || typeof body.version !== "string" || !Array.isArray(body.roles) || body.roles.length > 50 || !Array.isArray(body.sessions) || body.sessions.length !== 5) throw new StaffingError("Pengaturan sesi dan peran tidak valid.", 400);
+    const { data, error } = await getSupabaseAdmin().rpc("staffing_save_schedule_settings", { ...await staffingActor(), p_store: body.store_id, p_version: body.version, p_roles: body.roles, p_sessions: body.sessions });
+    if (error?.message === "FORBIDDEN") throw new StaffingError("Access denied", 403);
+    if (error?.message === "SCHEDULE_STALE") throw new StaffingError("Pengaturan berubah sejak dibuka. Tutup pengaturan dan muat ulang jadwal.", 409);
+    if (error) throw new StaffingError("Pengaturan gagal disimpan. Periksa nama peran yang duplikat dan durasi sesi (minimal 30 menit).", 400);
+    return Response.json(data, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) { return staffingResponse(error); }
+}

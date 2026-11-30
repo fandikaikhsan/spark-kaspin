@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const resetSql = readFileSync("supabase/maintenance/reset-staffing-data.sql", "utf8");
 const commitSql = resetSql.replace(/rollback;\s*$/i, "commit;");
-const setup = ["staffing_regions", "staffing_store_regions", "staffing_manager_regions", "staffing_groups"];
+const setup = ["staffing_regions", "staffing_store_regions", "staffing_manager_regions", "staffing_groups", "staffing_schedule_roles", "staffing_schedule_sessions"];
 let db: PGlite;
 
 async function tableNames() {
@@ -61,6 +61,8 @@ beforeAll(async () => {
     insert into staffing_store_regions values(store_id,region_id);
     insert into staffing_manager_regions values(manager_id,region_id);
     insert into staffing_groups values(-1001,store_id);
+    insert into staffing_schedule_roles(store_id,name) values(store_id,'Kasir');
+    insert into staffing_schedule_sessions(store_id,code,starts_at,ends_at) values(store_id,'S1','07:00','15:00');
     insert into staffing_staff(id,code,full_name,home_store_id,telegram_user_id,leave_initialized)
       values(staff_a,'STAFF-A','Employee A',store_id,7001,true),(staff_b,'STAFF-B','Employee B',store_id,7002,true);
     perform nextval('staffing_staff_code_sequence');

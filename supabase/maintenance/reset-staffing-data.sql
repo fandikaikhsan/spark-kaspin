@@ -63,9 +63,10 @@ declare
   ];
   setup_names constant text[] := array[
     'staffing_regions', 'staffing_store_regions',
-    'staffing_manager_regions', 'staffing_groups'
+    'staffing_manager_regions', 'staffing_groups',
+    'staffing_schedule_roles', 'staffing_schedule_sessions'
   ];
-  preserve_names constant text[] := array[
+  preserve_names text[] := array[
     'staffing_regions', 'staffing_store_regions',
     'staffing_manager_regions', 'staffing_groups', 'app_users'
   ];
@@ -78,6 +79,12 @@ declare
   preserved jsonb := '{}'::jsonb;
   fingerprint text;
 begin
+  -- Session/role catalogs are setup, including on older installations where
+  -- the optional scheduling update has not been applied yet.
+  preserve_names := preserve_names || array(
+    select x from unnest(array['staffing_schedule_roles','staffing_schedule_sessions']) x
+    where to_regclass(format('public.%I',x)) is not null
+  );
   if to_regclass('public.staffing_staff') is null then
     raise exception 'STAFFING_RESET_NOT_INSTALLED: no employee table exists';
   end if;
