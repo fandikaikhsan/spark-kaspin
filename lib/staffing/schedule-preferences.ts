@@ -3,7 +3,10 @@ import { localTime, type Shift } from "./model";
 export const SESSION_CODES = ["S1", "S2", "S3", "S4", "S5"] as const;
 export const WEEKDAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
 export type SessionCode = typeof SESSION_CODES[number];
+export type ColleagueRule = { kind: "avoid_overlap" | "avoid_same_session" | "together"; staff_ids: string[]; session: SessionCode | null; dates: string[] };
 export type SchedulePreferences = {
+  session_weights: import("./schedule-weights").SessionWeights;
+  colleague_rules: ColleagueRule[];
   allowed_sessions: SessionCode[];
   preferred_sessions: SessionCode[];
   morning_percent: number | null;
@@ -15,7 +18,15 @@ export type SchedulePreferences = {
   weekly_together: { staff_ids: string[]; session: SessionCode; dates: string[] }[];
 };
 export function schedulePreferences(value?: Partial<SchedulePreferences> | null): SchedulePreferences {
-  return { allowed_sessions: [...SESSION_CODES], preferred_sessions: [], morning_percent: null, off_day: null, day_sessions: {}, date_overrides: [], avoid_overlap: [], avoid_same_session: [], weekly_together: [], ...value };
+  return { session_weights: {}, colleague_rules: [], allowed_sessions: [...SESSION_CODES], preferred_sessions: [], morning_percent: null, off_day: null, day_sessions: {}, date_overrides: [], avoid_overlap: [], avoid_same_session: [], weekly_together: [], ...value };
+}
+export function colleagueRules(p: SchedulePreferences): ColleagueRule[] {
+  const rules: ColleagueRule[] = [...p.colleague_rules];
+  if (p.avoid_overlap.length) rules.push({ kind: "avoid_overlap", staff_ids: p.avoid_overlap, session: null, dates: [] });
+  if (p.avoid_same_session.length) rules.push({ kind: "avoid_same_session", staff_ids: p.avoid_same_session, session: null, dates: [] });
+  rules.push(...p.weekly_together.map(group => ({ kind: "together" as const, staff_ids: group.staff_ids, session: group.session, dates: group.dates })));
+  const seen = new Set<string>();
+  return rules.filter(rule => { const key = JSON.stringify([rule.kind, [...rule.staff_ids].sort(), rule.session, [...rule.dates].sort()]); if (seen.has(key)) return false; seen.add(key); return true; });
 }
 export type ScheduleLeave = { id: string; staff_id: string; kind: string; status: "pending" | "approved"; dates: string[]; time_zone: string };
 export type ContextShift = Pick<Shift, "id" | "staff_id" | "starts_at" | "ends_at" | "session_code"> & { in_store?: boolean };

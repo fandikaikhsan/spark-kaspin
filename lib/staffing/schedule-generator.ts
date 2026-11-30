@@ -1,11 +1,11 @@
 import { localTime, type Staff } from "./model";
 import { addDays, sessionTimes, type PlanShift, type ScheduleSession, type ScheduleWeek } from "./schedule";
-import { allowedOn, dateRange, inferSession, leaveFor, overlaps, schedulePreferences, transitionAllowed, type ContextShift, type SchedulePreferences } from "./schedule-preferences";
+import { allowedOn, colleagueRules, dateRange, inferSession, leaveFor, overlaps, schedulePreferences, transitionAllowed, type ColleagueRule, type ContextShift, type SchedulePreferences } from "./schedule-preferences";
 export type PlanningIssue = { code: string; message: string; level: "warning" | "error"; staff_id?: string; date?: string };
 export type Coverage = { date: string; session: string; count: number; target: number; men: number };
 export type GenerationResult = { shifts: PlanShift[]; issues: PlanningIssue[]; coverage: Coverage[]; added: number };
 type Row = ContextShift & { store_id?: string };
-type Pattern = { rows: PlanShift[]; run: number; previous: string | null; work: number; morning: number; score: number };
+type Pattern = { rows: PlanShift[]; run: number; previous: string | null; work: number; morning: number; score: number; sessions: number[] };
 const dateCache = new WeakMap<Row, Map<string, string>>();
 const preferenceCache = new WeakMap<Staff, SchedulePreferences>();
 function preferencesOf(staff: Staff) { let value = preferenceCache.get(staff); if (!value) { value = schedulePreferences(staff.schedule_preferences); preferenceCache.set(staff, value); } return value; }
@@ -15,18 +15,35 @@ function immutableRows(data: ScheduleWeek, draft: PlanShift[]): Row[] {
   const context: Row[] = data.context || data.busy;
   return [...draft, ...context.filter(s => !ids.has(s.id) && !(s.in_store === true && dateOf(s, data.store.time_zone) >= data.week_start && dateOf(s, data.store.time_zone) < end))];
 }
-function related(a: Staff, b: Staff | undefined, key: "avoid_overlap" | "avoid_same_session", otherId: string) {
-  return preferencesOf(a)[key].includes(otherId) || (!!b && preferencesOf(b)[key].includes(a.id));
+const colleagueCache = new WeakMap<Staff, ColleagueRule[]>();
+const pairRuleCache = new WeakMap<Staff, Map<string, ColleagueRule[]>>();
+const windowCache = new WeakMap<ColleagueRule, Map<string, { starts_at: string; ends_at: string }[]>>();
+function rulesOf(staff: Staff) { let rules = colleagueCache.get(staff); if (!rules) { rules = colleagueRules(preferencesOf(staff)); colleagueCache.set(staff, rules); } return rules; }
+function pairRules(a: Staff, b: Staff | undefined, otherId: string) {
+  let peers = pairRuleCache.get(a); if (!peers) { peers = new Map(); pairRuleCache.set(a, peers); }
+  let rules = peers.get(otherId);
+  if (!rules) { rules = [...rulesOf(a).filter(r => r.kind !== "together" && r.staff_ids.includes(otherId)), ...(b ? rulesOf(b).filter(r => r.kind !== "together" && r.staff_ids.includes(a.id)) : [])]; peers.set(otherId, rules); }
+  return rules;
+}
+function overlapOnRuleDates(rule: ColleagueRule, a: Row, b: Row, zone: string) {
+  if (!overlaps(a, b)) return false;
+  if (!rule.dates.length) return true;
+  let zones = windowCache.get(rule); if (!zones) { zones = new Map(); windowCache.set(rule, zones); }
+  let windows = zones.get(zone); if (!windows) { windows = rule.dates.map(date => sessionTimes(date, { code: "day", starts_at: "00:00", ends_at: "00:00" }, zone)); zones.set(zone, windows); }
+  const intersection = { starts_at: new Date(Math.max(Date.parse(a.starts_at), Date.parse(b.starts_at))).toISOString(), ends_at: new Date(Math.min(Date.parse(a.ends_at), Date.parse(b.ends_at))).toISOString() };
+  return windows.some(window => overlaps(intersection, window));
 }
 function pairConflict(candidate: Row, staff: Staff, rows: Row[], byId: Map<string, Staff>, sessions: ScheduleSession[], zone: string, store: string): boolean {
-  return rows.some(other => other.staff_id !== staff.id && (
-    (related(staff, byId.get(other.staff_id), "avoid_overlap", other.staff_id) && overlaps(candidate, other)) ||
-    (related(staff, byId.get(other.staff_id), "avoid_same_session", other.staff_id) && other.in_store !== false && (!other.store_id || other.store_id === store) && dateOf(candidate, zone) === dateOf(other, zone) && !!inferSession(candidate, sessions, zone) && inferSession(candidate, sessions, zone) === inferSession(other, sessions, zone))
-  ));
+  return rows.some(other => other.staff_id !== staff.id && pairRules(staff, byId.get(other.staff_id), other.staff_id).some(rule => {
+    if (rule.kind === "avoid_overlap") return overlapOnRuleDates(rule, candidate, other, zone);
+    const date = dateOf(candidate, zone);
+    return rule.kind === "avoid_same_session" && (!rule.dates.length || rule.dates.includes(date)) && other.in_store !== false && (!other.store_id || other.store_id === store) && date === dateOf(other, zone) && !!inferSession(candidate, sessions, zone) && inferSession(candidate, sessions, zone) === inferSession(other, sessions, zone);
+  }));
 }
 function groupsFor(staff: Staff[], week: string) {
   const output: { ids: string[]; session: string; dates: string[] }[] = [], seen = new Set<string>();
-  for (const person of staff) for (const group of schedulePreferences(person.schedule_preferences).weekly_together) {
+  for (const person of staff) for (const group of rulesOf(person).filter(r => r.kind === "together")) {
+    if (!group.session) continue;
     const ids = [...new Set([person.id, ...group.staff_ids])].sort();
     const dates = group.dates.filter(d => d >= week && d < addDays(week, 7));
     if (group.dates.length && !dates.length) continue;
@@ -63,13 +80,23 @@ export function inspectSchedule(data: ScheduleWeek, draft: PlanShift[], selected
     }
     const work = [...days.keys()].filter(d => d >= week && d < end).length;
     if (work < 6) issue({ code: "unfilled", staff_id: person.id, level: "warning", message: `${person.full_name}: ${work}/6 hari terjadwal.` });
-    if (p.morning_percent != null) {
+    if (Object.keys(p.session_weights).length) {
+      const months = new Map<string, { total: number; counts: Record<string, number> }>();
+      for (const [date, entries] of days) {
+        if (!datesForMonth(week).includes(date.slice(0, 7))) continue;
+        const month = months.get(date.slice(0, 7)) || { total: 0, counts: {} }, code = inferSession(entries[0], sessions, zone);
+        month.total++; if (code) month.counts[code] = (month.counts[code] || 0) + 1; months.set(date.slice(0, 7), month);
+      }
+      for (const [month, counts] of months) {
+        const unmet = Object.entries(p.session_weights).filter(([code, percent]) => { const target = counts.total * (percent || 0) / 100, actual = counts.counts[code] || 0; return actual < Math.floor(target + 1e-7) || actual > Math.ceil(target - 1e-7); });
+        if (unmet.length) issue({ code: "preference_target", staff_id: person.id, level: "warning", message: `${person.full_name}: bobot sesi ${month} belum tercapai (${unmet.map(([code, percent]) => `${code} ${counts.counts[code] || 0}/${counts.total}, target ${percent}%`).join("; ")}).` });
+      }
+    } else if (p.morning_percent != null) {
       const months = new Map<string, { total: number; morning: number }>();
       for (const [date, entries] of days) {
         if (!datesForMonth(week).includes(date.slice(0, 7))) continue;
         const month = months.get(date.slice(0, 7)) || { total: 0, morning: 0 };
-        month.total++; if (entries.some(row => ["S1", "S2"].includes(inferSession(row, sessions, zone) || ""))) month.morning++;
-        months.set(date.slice(0, 7), month);
+        month.total++; if (entries.some(row => ["S1", "S2"].includes(inferSession(row, sessions, zone) || ""))) month.morning++; months.set(date.slice(0, 7), month);
       }
       for (const [month, counts] of months) if (Math.abs(counts.morning - counts.total * p.morning_percent / 100) > 0.51) issue({ code: "preference_target", staff_id: person.id, level: "warning", message: `${person.full_name}: pagi ${counts.morning}/${counts.total} hari (${month}), target ${p.morning_percent}%.` });
     }
@@ -83,7 +110,8 @@ export function inspectSchedule(data: ScheduleWeek, draft: PlanShift[], selected
       for (const leave of leaveFor(shift, data.leave || [])) issue({ code: "leave", staff_id: person.id, date, level: leave.status === "approved" ? "error" : "warning", message: `${person.full_name}: ${leave.kind === "sick" ? "sakit" : "izin"} ${leave.status === "approved" ? "disetujui" : "menunggu"} (${leave.dates.join(", ")}) bertabrakan dengan shift ${date}.` });
     }
   }
-  for (const group of groupsFor(selectedStaff, week)) {
+  const selectedIds = new Set(selectedStaff.map(person => person.id));
+  for (const group of groupsFor(data.staff, week).filter(group => group.ids.some(id => selectedIds.has(id)))) {
     const meetings = dateRange(week, 7).filter(date => group.ids.every(id => rows.some(s => s.staff_id === id && s.in_store !== false && (!s.store_id || s.store_id === data.store.id) && dateOf(s, zone) === date && inferSession(s, sessions, zone) === group.session)));
     if (group.dates.length ? group.dates.some(d => !meetings.includes(d)) : !meetings.length) issue({ code: "together", level: "warning", message: `Sesi bersama ${group.session}: ${group.ids.map(id => byId.get(id)?.full_name || "Staff di luar daftar").join(", ")} belum terpenuhi${group.dates.length ? ` (${group.dates.join(", ")})` : " minggu ini"}.` });
   }
@@ -109,7 +137,7 @@ export function inspectSchedule(data: ScheduleWeek, draft: PlanShift[], selected
  */
 export function generateSchedule(data: ScheduleWeek, draft: PlanShift[], selectedStaff = data.staff, random: () => number = Math.random): GenerationResult {
   const sessions = data.sessions || [], week = data.week_start, zone = data.store.time_zone, dates = dateRange(week, 7), end = addDays(week, 7);
-  const staff = selectedStaff.filter(s => s.active), immutable = immutableRows(data, draft), byId = new Map(data.staff.map(s => [s.id, s]));
+  const staff = selectedStaff.filter(s => s.active), selectedIds = new Set(staff.map(person => person.id)), immutable = immutableRows(data, draft), byId = new Map(data.staff.map(s => [s.id, s]));
   if (!sessions.length || !staff.length) return { shifts: [...draft], ...inspectSchedule(data, draft, staff), added: 0 };
   const cache = new Map<string, PlanShift | null>();
   function candidate(person: Staff, date: string, session: ScheduleSession): PlanShift | null {
@@ -122,7 +150,7 @@ export function generateSchedule(data: ScheduleWeek, draft: PlanShift[], selecte
     const p = schedulePreferences(person.schedule_preferences), own = immutable.filter(s => s.staff_id === person.id), days = new Map(own.map(s => [dateOf(s, zone), s]));
     let initialRun = 0; for (let d = addDays(week, -1); days.has(d) && initialRun < 7; d = addDays(d, -1)) initialRun++;
     const before = days.get(addDays(week, -1));
-    let beam: Pattern[] = [{ rows: [], run: initialRun, previous: before ? inferSession(before, sessions, zone) : null, work: 0, morning: 0, score: 0 }];
+    let beam: Pattern[] = [{ rows: [], run: initialRun, previous: before ? inferSession(before, sessions, zone) : null, work: 0, morning: 0, score: 0, sessions: [0, 0, 0, 0, 0] }];
     const monthRows = own.filter(s => dateOf(s, zone).slice(0, 7) === week.slice(0, 7) && (dateOf(s, zone) < week || dateOf(s, zone) >= end));
     const monthMorning = monthRows.filter(s => ["S1", "S2"].includes(inferSession(s, sessions, zone) || "")).length;
     for (const date of dates) {
@@ -137,14 +165,16 @@ export function generateSchedule(data: ScheduleWeek, draft: PlanShift[], selecte
         if (choice && state.rows.some(s => overlaps(s, choice))) continue;
         const morning = state.morning + (code && ["S1", "S2"].includes(code) ? 1 : 0), work = state.work + (choice ? 1 : 0);
         const preference = choice && p.preferred_sessions.length && !p.preferred_sessions.includes(code as never) ? 2 : 0;
-        const ratio = p.morning_percent == null ? 0 : Math.abs(monthMorning + morning - (monthRows.length + work) * p.morning_percent / 100) * 0.4;
-        next.push({ rows: choice && !fixed ? [...state.rows, choice as PlanShift] : state.rows, run: choice ? state.run + 1 : 0, previous: code, work, morning, score: state.score + preference + ratio + random() * 0.6 - (choice ? 12 : 0) });
+        const counts = [...state.sessions]; if (code && /^S[1-5]$/.test(code)) counts[Number(code.slice(1)) - 1]++;
+        const weighted = Object.entries(p.session_weights).reduce((n, [key, weight]) => n + Math.abs(counts[Number(key.slice(1)) - 1] - work * (weight || 0) / 100), 0) * 0.3;
+        const ratio = Object.keys(p.session_weights).length || p.morning_percent == null ? 0 : Math.abs(monthMorning + morning - (monthRows.length + work) * p.morning_percent / 100) * 0.4;
+        next.push({ rows: choice && !fixed ? [...state.rows, choice as PlanShift] : state.rows, run: choice ? state.run + 1 : 0, previous: code, work, morning, sessions: counts, score: state.score + preference + ratio + weighted + random() * 0.6 - (choice ? 12 : 0) });
       }
       // Preserve diverse endings and morning proportions instead of converging
       // on one sequence before evaluating branch coverage and colleague rules.
       next.sort((a, b) => a.score - b.score);
       const buckets = new Map<string, number>();
-      beam = next.filter(s => { const key = `${s.previous}/${s.work}/${s.morning}/${s.run}`; const n = buckets.get(key) || 0; buckets.set(key, n + 1); return n < 5; }).slice(0, 220);
+      beam = next.filter(s => { const key = `${s.previous}/${s.work}/${Object.keys(p.session_weights).length ? s.sessions.join(",") : s.morning}/${s.run}`; const n = buckets.get(key) || 0; buckets.set(key, n + 1); return n < 5; }).slice(0, 220);
       if (!beam.length) return [[]];
     }
     const valid = beam.filter(state => {
@@ -160,17 +190,18 @@ export function generateSchedule(data: ScheduleWeek, draft: PlanShift[], selecte
     return valid.filter(s => s.work === max).slice(0, 150).map(s => s.rows);
   }
   function personalCost(person: Staff, rows: Row[]): number {
-    const p = preferencesOf(person), months = new Map<string, { total: number; morning: number }>();
+    const p = preferencesOf(person), months = new Map<string, { total: number; morning: number; counts: Record<string, number> }>();
     let cost = 0; const seen = new Set<string>();
     for (const row of rows) {
       const date = dateOf(row, zone), code = inferSession(row, sessions, zone);
       if (row.staff_id !== person.id || seen.has(date)) continue;
       seen.add(date);
       if (p.preferred_sessions.length && !p.preferred_sessions.includes(code as never)) cost += 15;
-      const key = date.slice(0, 7), month = months.get(key) || { total: 0, morning: 0 };
-      month.total++; if (code && ["S1", "S2"].includes(code)) month.morning++; months.set(key, month);
+      const key = date.slice(0, 7), month = months.get(key) || { total: 0, morning: 0, counts: {} };
+      month.total++; if (code) month.counts[code] = (month.counts[code] || 0) + 1; if (code && ["S1", "S2"].includes(code)) month.morning++; months.set(key, month);
     }
-    if (p.morning_percent != null) for (const month of months.values()) cost += Math.abs(month.morning - month.total * p.morning_percent / 100) * 80;
+    if (Object.keys(p.session_weights).length) for (const month of months.values()) cost += Object.entries(p.session_weights).reduce((n, [code, weight]) => n + Math.abs((month.counts[code] || 0) - month.total * (weight || 0) / 100), 0) * 40;
+    else if (p.morning_percent != null) for (const month of months.values()) cost += Math.abs(month.morning - month.total * p.morning_percent / 100) * 80;
     return cost;
   }
   function objective(shifts: PlanShift[]): number {
@@ -182,11 +213,11 @@ export function generateSchedule(data: ScheduleWeek, draft: PlanShift[], selecte
   let best = [...draft], bestScore = Infinity;
   for (let attempt = 0; attempt < 4; attempt++) {
     const forced = new Map(staff.map(s => [s.id, new Map<string, string>()]));
-    for (const group of groupsFor(staff, week).sort((a, b) => b.ids.length - a.ids.length)) {
+    for (const group of groupsFor(data.staff, week).filter(group => group.ids.some(id => selectedIds.has(id))).sort((a, b) => b.ids.length - a.ids.length)) {
       const possible = (group.dates.length ? group.dates : [...dates].sort(() => random() - 0.5)).filter(date => group.ids.every(id => {
         const person = byId.get(id), fixed = immutable.find(s => s.staff_id === id && dateOf(s, zone) === date);
         const previous = forced.get(id)?.get(date);
-        return person && (!previous || previous === group.session) && (fixed ? fixed.in_store !== false && inferSession(fixed, sessions, zone) === group.session : !!sessions.find(s => s.code === group.session && candidate(person, date, s)));
+        return person && (selectedIds.has(id) || !!fixed) && (!previous || previous === group.session) && (fixed ? fixed.in_store !== false && inferSession(fixed, sessions, zone) === group.session : !!sessions.find(s => s.code === group.session && candidate(person, date, s)));
       }));
       for (const date of group.dates.length ? possible : possible.slice(0, 1)) for (const id of group.ids) forced.get(id)?.set(date, group.session);
     }

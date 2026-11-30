@@ -9,6 +9,7 @@ import { ScheduleLeaveBadges as LeaveBadges } from "./schedule-leave-badges";
 import { PlannerIcon } from "./planner-icons";
 import { generateSchedule, inspectSchedule, type GenerationResult } from "@/lib/staffing/schedule-generator";
 import type { ScheduleLeave } from "@/lib/staffing/schedule-preferences";
+import { StaffMultiSelect } from "./staff-multi-select";
 import { ScheduleSettingsEditor } from "./schedule-settings-editor";
 import { SESSION_COLORS, sessionTimes, shiftCaption, schedulePaint, addDays, allocation, clippedMinutes, conflictFor, DAY_MINUTES, fragments, hoursLabel, mondayOf, moveShift, plannerDirty, shiftRange, SNAP_MINUTES, timeLabel, validPlacement, WEEK_MINUTES, type PlanShift, type ScheduleWeek, type ScheduleRole, type ScheduleSession, type ScheduleSettings } from "@/lib/staffing/schedule";
 
@@ -68,6 +69,8 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newSession, setNewSession] = useState("");
   const [randomOpen, setRandomOpen] = useState(false);
+  const [generationSelection, setGenerationSelection] = useState<string[]>([]);
+  const [generationStaffIds, setGenerationStaffIds] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
   const [generation, setGeneration] = useState<GenerationResult | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -83,9 +86,12 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
   const shown = useMemo(() => preview ? draft.map((shift) => shift.id === preview.id ? preview : shift) : draft, [draft, preview]);
   const pieces = useMemo(() => fragments(shown, week, zone), [shown, week, zone]);
   const roster = ready ? data.staff.filter((s) => (allRegion || s.home_store_id === storeId) && `${s.full_name} ${s.code}`.toLowerCase().includes(query.toLowerCase())) : [];
-  const schedulingStaff = ready ? data.staff.filter(s => allRegion || s.home_store_id === storeId) : [];
+  const schedulingStaff = ready ? data.staff.filter(s => s.active && (allRegion || s.home_store_id === storeId)) : [];
   const report = useMemo(() => ready ? inspectSchedule(data, draft, data.staff.filter(s => allRegion || s.home_store_id === storeId)) : { issues: [], coverage: [] }, [ready, data, draft, allRegion, storeId]);
-  const visibleIssues = report.issues.filter(i => generation || !["unfilled", "male_coverage", "gender", "coverage", "together"].includes(i.code));
+  const generationReport = useMemo(() => ready && generation ? inspectSchedule(data, draft, data.staff.filter(s => generationStaffIds.includes(s.id))) : null, [ready, generation, generationStaffIds, data, draft]);
+  const candidates = generationReport ? [...report.issues.filter(i => i.level === "error" || i.code === "leave"), ...generationReport.issues] : report.issues.filter(i => !["unfilled", "male_coverage", "gender", "coverage", "together"].includes(i.code));
+  const visibleIssues = candidates.filter((issue, i) => candidates.findIndex(other => other.message === issue.message && other.code === issue.code) === i);
+  const chosenStaff = schedulingStaff.filter(person => generationSelection.includes(person.id));
   const planned = [...shown, ...busy];
   const totalMinutes = shown.reduce((sum, shift) => sum + clippedMinutes(shift, week, zone), 0);
   const conflicts = shown.filter((shift) => conflictFor(shift, shown, busy));
@@ -180,12 +186,12 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
     previewRef.current = null; setPreview(null);
   }
   async function randomFill() {
-    if (!ready) return;
+    if (!ready || !chosenStaff.length) return;
     setGenerating(true); setError("");
     await new Promise(resolve => setTimeout(resolve, 0));
     try {
-      const result = generateSchedule(data, draftRef.current, schedulingStaff);
-      changeDraft(result.shifts); setGeneration(result); setRandomOpen(false);
+      const result = generateSchedule(data, draftRef.current, chosenStaff);
+      changeDraft(result.shifts); setGeneration(result); setGenerationStaffIds(chosenStaff.map(s => s.id)); setRandomOpen(false);
       setNotice(`${result.added} shift ditambahkan. ${result.issues.length ? `${result.issues.length} hal perlu ditinjau.` : "Siap disimpan."}`);
     } catch { setError("Jadwal belum dapat dibuat. Periksa sesi dan preferensi staff."); }
     finally { setGenerating(false); }
@@ -289,7 +295,7 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
           <div className="planner-compact-stats"><div><strong>{hoursLabel(totalMinutes)}</strong><span>Jam</span></div><div><strong>{shown.length}</strong><span>Shift</span></div><div><strong>{new Set(shown.map(p => p.staff_id)).size}</strong><span>Staff</span></div></div>
           <details className="planner-day-details"><summary>Per hari</summary><div className="planner-daily-summary">{DAY_NAMES.map((name, day) => { const minutes = pieces.filter(p => p.day === day).reduce((n, p) => n + p.end - p.start, 0); const max = Math.max(1, ...DAY_NAMES.map((_, d) => pieces.filter(p => p.day === d).reduce((n, p) => n + p.end - p.start, 0))); return <div key={name}><div className="planner-day-hours"><span>{name}</span><div className="planner-daily-bar"><span style={{ width: `${minutes / max * 100}%` }} /></div><strong>{hoursLabel(minutes)}j</strong></div><div className="planner-day-coverage">{report.coverage.filter(c => c.date === addDays(week, day)).map(c => <span key={c.session} className={c.count < c.target || (c.target > 0 && !c.men) ? "needs-review" : ""} title={`${c.session}: ${c.count}/${c.target} staff · ${c.men} pria`}>{c.session} {c.count}/{c.target} · ♂{c.men}</span>)}</div></div>; })}</div></details>
           {!!visibleIssues.length && <details className="planner-issues"><summary>{visibleIssues.length} perlu ditinjau</summary><ul>{visibleIssues.map((issue, i) => <li className={issue.level === "error" ? "is-error" : ""} key={i}>{issue.message}</li>)}</ul></details>}
-          <button type="button" className="planner-random-button" disabled={saving || !schedulingStaff.length} onClick={() => setRandomOpen(true)}><PlannerIcon name="shuffle" />Buat sisa jadwal</button>
+          <button type="button" className="planner-random-button" disabled={saving || !schedulingStaff.length} onClick={() => { setGenerationSelection(schedulingStaff.map(s => s.id)); setRandomOpen(true); }}><PlannerIcon name="shuffle" />Buat sisa jadwal</button>
         </section>
         <div className="planner-staff-summary">{selectedShift ? <ShiftEditor roles={data.roles || []} sessions={data.sessions || []} leaves={data.leave || []} shift={selectedShift} zone={zone} onSave={saveCandidate} onRemove={() => { changeDraft(draft.filter(p => p.id !== selectedShift.id)); setSelected(null); }} /> : <section className="planner-selection"><p className="planner-kicker">Staff terpilih</p><p className="planner-muted">Pilih kartu pada jadwal.</p></section>}</div>
       </aside>
@@ -297,8 +303,13 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
     {ready && !loading && <div className="planner-session-legend" aria-label="Warna sesi">{(data.sessions || []).map(s => <span key={s.code}><i style={{ background: SESSION_COLORS[s.code]?.color }} />{s.code} {s.starts_at}–{s.ends_at}{s.ends_at <= s.starts_at ? " (+1)" : ""}</span>)}<small>Jam khusus memakai warna berdasarkan jam.</small></div>}
     {settingsOpen && ready && <ScheduleSettingsEditor store={data.store} week={week} scheduleVersion={data.version} settings={{ roles: data.roles || [], sessions: data.sessions || [], settings_version: data.settings_version || "" }} onClose={() => setSettingsOpen(false)} onSaved={settingsSaved} />}
     {randomOpen && ready && !loading && <Modal title="Buat sisa jadwal" description={`${data.store.name} · ${dateLabel(week)}–${dateLabel(addDays(week, 6))}`} className="planner-fill-modal" onClose={() => { if (!generating) setRandomOpen(false); }}>
-      <p className="planner-muted">{schedulingStaff.length} staff · 6 hari kerja / 1 off · target mengikuti pengaturan sesi.</p><p className="planner-muted">Izin/sakit disetujui dilewati. Pengajuan menunggu ditandai untuk ditinjau. Jadwal yang sudah ada tetap.</p>
-      <div className="planner-fill-footer"><button type="button" className="planner-secondary" disabled={generating} onClick={() => setRandomOpen(false)}>Batal</button><button type="button" className="planner-random-button" disabled={generating} onClick={randomFill}><PlannerIcon name="shuffle" />{generating ? "Membuat…" : "Buat jadwal"}</button></div>
+      <div className="planner-generation-options">
+        <div className="planner-generation-selection-heading"><span>{chosenStaff.length} dari {schedulingStaff.length} staff dipilih</span><div><button className="ops-secondary" type="button" disabled={generating || chosenStaff.length === schedulingStaff.length} onClick={() => setGenerationSelection(schedulingStaff.map(s => s.id))}>Pilih semua</button><button className="ops-secondary" type="button" disabled={generating || !generationSelection.length} onClick={() => setGenerationSelection([])}>Kosongkan</button></div></div>
+        <StaffMultiSelect label="Staff yang dijadwalkan" staff={schedulingStaff} value={generationSelection} onChange={setGenerationSelection} disabled={generating} maxChips={3} required />
+        <p className="planner-muted">Hanya mengisi jadwal staff terpilih. Semua shift yang sudah ada tetap dipertahankan.</p>
+        <p className="planner-muted">Izin/sakit disetujui dilewati. Pengajuan menunggu ditandai untuk ditinjau.</p>
+      </div>
+      <div className="planner-fill-footer"><button type="button" className="planner-secondary" disabled={generating} onClick={() => setRandomOpen(false)}>Batal</button><button type="button" className="planner-random-button" disabled={generating || !chosenStaff.length} onClick={randomFill}><PlannerIcon name="shuffle" />{generating ? "Membuat…" : "Buat jadwal"}</button></div>
     </Modal>}
   </main>;
 }
