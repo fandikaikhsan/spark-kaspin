@@ -4,15 +4,17 @@ import Link from "next/link";
 import { StaffingHeader } from "./navigation";
 import { OperationForm } from "./operation-form";
 import { AttendanceList, LeaveList } from "./record-lists";
+import { SchedulePreferencesEditor } from "./schedule-preferences-editor";
+import type { Staff } from "@/lib/staffing/model";
 import { Warnings } from "./warnings";
 import { Finance } from "./finance";
 import { TimeChip } from "./time-chip";
 import { ArrowIcon } from "./modal";
 import { localTime } from "@/lib/staffing/model";
 import { rupiah, requestNeedsAction, type StaffDetail } from "@/lib/staffing/operations-model";
-const tabs = [["jadwal", "Jadwal & Absensi"], ["izin", "Izin & sakit"], ["keuangan", "Keuangan"], ["peringatan", "Peringatan"]];
+const tabs = [["jadwal", "Jadwal & Absensi"], ["izin", "Izin & sakit"], ["keuangan", "Keuangan"], ["peringatan", "Peringatan"], ["preferensi", "Preferensi Jadwal"]];
 
-export function StaffProfile({ detail, canConfigure, initialTab = "jadwal" }: { detail: StaffDetail; canConfigure: boolean; initialTab?: string }) {
+export function StaffProfile({ detail, canConfigure, peers = [], initialTab = "jadwal" }: { detail: StaffDetail; peers?: Staff[]; canConfigure: boolean; initialTab?: string }) {
   const requestedTab = initialTab === "sp" ? "peringatan" : ["kasbon", "bonus", "payroll"].includes(initialTab) ? "keuangan" : initialTab === "absensi" ? "jadwal" : initialTab;
   const [tab, setTab] = useState(tabs.some(([id]) => id === requestedTab) ? requestedTab : "jadwal");
   const [invitation, setInvitation] = useState("");
@@ -43,13 +45,14 @@ export function StaffProfile({ detail, canConfigure, initialTab = "jadwal" }: { 
     <details className="ops-panel"><summary>Pengaturan Profil</summary>
       <OperationForm action="profile" data={{ staff_id: profile.id }} label="Simpan profil" blocked={inviting} actions={<button type="button" className="ops-telegram-button" onClick={invite} disabled={profile.telegram_linked || !profile.active} title={profile.telegram_linked ? "Akun Telegram sudah tertaut" : !profile.active ? "Aktifkan staff untuk membuat undangan" : undefined}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.7 3.4 18.2 20c-.3 1.2-1 1.5-2 .9l-5.4-4-2.6 2.5c-.3.3-.5.5-1 .5l.4-5.5 10-9c.4-.4-.1-.6-.7-.2L4.6 13 0 11.5c-1-.3-1.1-1 .2-1.5l20-7.7c1-.4 1.8.2 1.5 1.1Z" /></svg>
-        {inviting ? "Membuat undangan…" : profile.telegram_linked ? "Telegram tertaut" : "Buat undangan Telegram"}</button>}><label>Nama lengkap<input name="full_name" defaultValue={profile.full_name} maxLength={120} required /></label><label>Plafon kasbon (Rp)<input name="ceiling" type="number" min={0} step={1} defaultValue={profile.cash_advance_ceiling ?? ""} /><small>Kosong berarti belum ditetapkan. Penurunan plafon tidak menghapus utang berjalan.</small></label><label className="ops-check"><input type="checkbox" name="active" defaultChecked={profile.active} />Staff aktif</label></OperationForm>
+        {inviting ? "Membuat undangan…" : profile.telegram_linked ? "Telegram tertaut" : "Buat undangan Telegram"}</button>}><label>Nama lengkap<input name="full_name" defaultValue={profile.full_name} maxLength={120} required /></label><label>Gender<select name="gender" defaultValue={profile.gender || ""}><option value="">Belum diisi</option><option value="pria">Pria</option><option value="wanita">Wanita</option></select></label><label>Plafon kasbon (Rp)<input name="ceiling" type="number" min={0} step={1} defaultValue={profile.cash_advance_ceiling ?? ""} /><small>Kosong berarti belum ditetapkan. Penurunan plafon tidak menghapus utang berjalan.</small></label><label className="ops-check"><input type="checkbox" name="active" defaultChecked={profile.active} />Staff aktif</label></OperationForm>
       {inviteError && <p className="ops-error" role="alert">{inviteError}</p>}
       {invitation && <p className="ops-success">Kirim secara pribadi; berlaku 24 jam sekali pakai: <a href={invitation}>{invitation}</a></p>}
     </details>
     <div className="ops-tabs" role="tablist" aria-label="Detail staff">{tabs.map(([id, label]) => <button key={id} type="button" id={`staff-tab-${id}`} role="tab" aria-selected={tab === id} aria-controls={`staff-panel-${id}`} onClick={() => setTab(id)}>{label}{id === "peringatan" && warningPoints > 0 && <span className={`ops-tab-count${warningPoints >= 4 ? " is-action-required" : ""}`} aria-label={`${warningPoints} poin`}>{warningPoints}</span>}{actionCounts[id] > 0 && <span className="ops-tab-count" aria-label={`${actionCounts[id]} perlu tindakan`}>{actionCounts[id]}</span>}</button>)}</div>
     <div role="tabpanel" id={`staff-panel-${tab}`} aria-labelledby={`staff-tab-${tab}`}>
       {tab === "jadwal" && <><section className="ops-panel"><div className="ops-section-heading"><div><h2>Jadwal ter-commit</h2><p className="ops-muted">Tanggal mengikuti timezone store tempat bekerja.</p></div><Link className="ops-inline-link" href="/staffing/schedule">Buka scheduling <ArrowIcon /></Link></div><div className="ops-table-wrap ops-schedule-history" role="region" aria-label="Jadwal staff" tabIndex={0}><table className="ops-table"><thead><tr><th>Shift</th><th>Store</th><th>Mulai</th><th>Selesai</th><th>Status</th></tr></thead><tbody>{detail.shifts.map(s => <tr key={s.id}><td>{s.label}</td><td>{s.store_name}</td><td><TimeChip value={s.starts_at} zone={s.time_zone} /></td><td><TimeChip value={s.ends_at} zone={s.time_zone} /></td><td><span className="ops-badge is-confirmed">Committed</span></td></tr>)}</tbody></table></div>{!detail.shifts.length && <p className="ops-empty">Belum ada jadwal yang di-commit.</p>}</section><AttendanceList sessions={detail.sessions} staffName={profile.full_name} /></>}
+      {tab === "preferensi" && <SchedulePreferencesEditor key={profile.id + (detail.preferences_version || "")} staff={profile} peers={peers} version={detail.preferences_version || ""} />}
       {tab === "izin" && <LeaveList detail={detail} today={today} />}
       {tab === "keuangan" && <Finance detail={detail} today={today} />}
       {tab === "peringatan" && <Warnings staff={detail} today={today} />}

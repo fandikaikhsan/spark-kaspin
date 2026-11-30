@@ -1,17 +1,22 @@
-import { storeInstant, type Staff, type StaffingStore, type Shift } from "@/lib/staffing/model";
+import { localTime, storeInstant, type Staff, type StaffingStore, type Shift } from "@/lib/staffing/model";
 
 export const DAY_MINUTES = 1440;
 export const WEEK_MINUTES = 7 * DAY_MINUTES;
 export const SNAP_MINUTES = 30;
 export type ScheduledShift = Shift & { full_name: string; locked: boolean; editable: boolean };
 export type BusyShift = Pick<Shift, "id" | "staff_id" | "starts_at" | "ends_at">;
-export type ScheduleWeek = {
+export type ScheduleRole = { id: string; name: string };
+export type ScheduleSession = { code: string; starts_at: string; ends_at: string; headcount?: number | null; default_headcount?: number };
+export type ScheduleSettings = { roles: ScheduleRole[]; sessions: ScheduleSession[]; settings_version: string };
+export type ScheduleWeek = Partial<ScheduleSettings> & {
   store: StaffingStore;
   week_start: string;
   version: string;
   staff: Staff[];
   shifts: ScheduledShift[];
   busy: BusyShift[];
+  context?: import("./schedule-preferences").ContextShift[];
+  leave?: import("./schedule-preferences").ScheduleLeave[];
 };
 export type PlanShift = ScheduledShift & { persisted: boolean };
 export type ShiftFragment = { shift: PlanShift; day: number; start: number; end: number; lane: number; lanes: number; continued: boolean; continues: boolean };
@@ -58,7 +63,9 @@ export function allocation(staffId: string, shifts: BusyShift[], week: string, z
 }
 export function moveShift(shift: PlanShift, start: number, end: number, week: string, zone: string): PlanShift {
   const origin = weekOrigin(week, zone);
-  return { ...shift, starts_at: new Date(origin + start * 60000).toISOString(), ends_at: new Date(origin + end * 60000).toISOString() };
+  const next = { ...shift, starts_at: new Date(origin + start * 60000).toISOString(), ends_at: new Date(origin + end * 60000).toISOString() };
+  if (next.session_code && !matchesSession(next, zone)) return { ...next, session_code: null, session_start: null, session_end: null };
+  return next;
 }
 export function conflictFor(candidate: BusyShift, draft: BusyShift[], busy: BusyShift[]): boolean {
   return [...draft, ...busy].some((other) => other.id !== candidate.id && other.staff_id === candidate.staff_id && Date.parse(other.starts_at) < Date.parse(candidate.ends_at) && Date.parse(other.ends_at) > Date.parse(candidate.starts_at));
@@ -71,7 +78,7 @@ export function validPlacement(candidate: PlanShift, draft: PlanShift[], busy: B
   return null;
 }
 export function plannerDirty(draft: PlanShift[], initial: PlanShift[]): boolean {
-  const signature = (rows: PlanShift[]) => JSON.stringify(rows.map(({ id, staff_id, label, starts_at, ends_at }) => [id, staff_id, label, Date.parse(starts_at), Date.parse(ends_at)]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+  const signature = (rows: PlanShift[]) => JSON.stringify(rows.map(({ id, staff_id, label, starts_at, ends_at, session_code, role_ids }) => [id, staff_id, label, Date.parse(starts_at), Date.parse(ends_at), session_code || null, [...(role_ids || [])].sort()]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
   return signature(draft) !== signature(initial);
 }
 export function fragments(shifts: PlanShift[], week: string, zone: string): ShiftFragment[] {
@@ -148,11 +155,29 @@ export const SCHEDULE_BANDS = [
   { from: 720, to: 1080, label: "12–18 · Siang", color: "#ed9b42" },
   { from: 1080, to: 1440, label: "18–24 · Malam", color: "#c44942" },
 ];
-export function schedulePaint(from: number, to: number) {
+export const SESSION_COLORS: Record<string, { color: string; ink: string }> = {
+  S1: { color: "#ffe45c", ink: "#172c39" }, S2: { color: "#65cfe3", ink: "#172c39" },
+  S3: { color: "#ffad59", ink: "#172c39" }, S4: { color: "#8d5cf4", ink: "#ffffff" },
+  S5: { color: "#183f70", ink: "#ffffff" }, Libur: { color: "#d9394d", ink: "#ffffff" },
+};
+export function shiftCaption(shift: Pick<Shift, "label" | "session_code" | "role_names">): string {
+  return [shift.session_code, ...(shift.role_names || []), shift.label !== "Shift" && shift.label !== shift.session_code ? shift.label : ""].filter(Boolean).join(" · ") || shift.label;
+}
+export function sessionTimes(day: string, session: ScheduleSession, zone: string) {
+  return { starts_at: storeInstant(`${day}T${session.starts_at}`, zone), ends_at: storeInstant(`${addDays(day, session.ends_at <= session.starts_at ? 1 : 0)}T${session.ends_at}`, zone) };
+}
+export function matchesSession(shift: Shift, zone: string): boolean {
+  if (!shift.session_code || !shift.session_start || !shift.session_end) return false;
+  const times = sessionTimes(localTime(shift.starts_at, zone).slice(0, 10), { code: shift.session_code, starts_at: shift.session_start.slice(0, 5), ends_at: shift.session_end.slice(0, 5) }, zone);
+  return Date.parse(times.starts_at) === Date.parse(shift.starts_at) && Date.parse(times.ends_at) === Date.parse(shift.ends_at);
+}
+export function schedulePaint(from: number, to: number, code?: string | null) {
+  const session = code ? SESSION_COLORS[code] : undefined;
+  if (session) return { edge: session.color, fill: session.color, ink: session.ink };
   const segments = SCHEDULE_BANDS.filter(band => band.from < to && band.to > from);
   const stops = segments.flatMap(band => [
     `${band.color} ${((Math.max(from, band.from) - from) / (to - from) * 100).toFixed(2)}%`,
     `${band.color} ${((Math.min(to, band.to) - from) / (to - from) * 100).toFixed(2)}%`,
   ]);
-  return { edge: segments[0]?.color || "#252933", fill: `linear-gradient(to bottom, ${stops.join(", ")})` };
+  return { ink: "#263226", edge: segments[0]?.color || "#252933", fill: `linear-gradient(to bottom, ${stops.join(", ")})` };
 }

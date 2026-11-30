@@ -69,10 +69,36 @@ beforeAll(async () => {
 afterAll(async () => { await db?.close(); });
 
 describe("staffing rollout against an existing POS database", () => {
-  it("applies all seven migrations in dependency order without changing POS data, columns, indexes or legacy constraints", async () => {
+  it("applies the initial Staffing migrations in dependency order without changing POS data, columns, indexes or legacy constraints", async () => {
     expect(await legacyState(db)).toEqual(before);
     expect((await db.query<{ definition: string }>("select pg_get_constraintdef(oid) as definition from pg_constraint where conrelid='app_users'::regclass and conname='app_users_role_check'")).rows[0].definition).toContain("manager");
   });
+  it("adds sessions and role catalogs without changing existing POS data or schema", async () => {
+    const isolated = await baseline();
+    try {
+      const ordered = readdirSync(directory).filter(file => file.includes("_staffing_")).sort();
+      for (const file of ordered.filter(file => file < "20261130120000_staffing_schedule_assignments.sql")) await isolated.exec(sql(file));
+      await isolated.exec(`insert into stores(id,name,time_zone,utc_offset) values('10000000-0000-0000-0000-000000000001','Existing store','Asia/Jakarta','+07:00');
+        insert into pos_transactions(store_id,transaction_code,receipt_number,business_date,business_hour,occurred_at,grand_total) values('10000000-0000-0000-0000-000000000001','LIVE',1,'2026-11-01',8,'2026-11-01T01:00:00Z',25000);
+        insert into pos_transaction_items(store_id,transaction_code,line_number,item_code,item_name,quantity,gross_sales) values('10000000-0000-0000-0000-000000000001','LIVE',1,'COFFEE','Coffee',1,25000);`);
+      const existing = await legacyState(isolated);
+      await isolated.exec(sql("20261130120000_staffing_schedule_assignments.sql"));
+      expect(await legacyState(isolated)).toEqual(existing);
+    } finally { await isolated.close(); }
+  }, 30000);
+  it("adds planning and preference controls without changing POS records or schema", async () => {
+    const isolated = await baseline();
+    try {
+      for (const file of readdirSync(directory).filter(file => file.includes("_staffing_") && file < "20261130140000_staffing_schedule_planning.sql").sort()) await isolated.exec(sql(file));
+      await isolated.exec(`insert into stores(id,name,time_zone,utc_offset) values('10000000-0000-0000-0000-000000000001','Existing store','Asia/Jakarta','+07:00');
+        insert into pos_transactions(store_id,transaction_code,receipt_number,business_date,business_hour,occurred_at,grand_total) values('10000000-0000-0000-0000-000000000001','LIVE',1,'2026-11-01',8,'2026-11-01T01:00:00Z',25000);
+        insert into pos_transaction_items(store_id,transaction_code,line_number,item_code,item_name,quantity,gross_sales) values('10000000-0000-0000-0000-000000000001','LIVE',1,'COFFEE','Coffee',1,25000);`);
+      const existing = await legacyState(isolated);
+      await isolated.exec(sql("20261130140000_staffing_schedule_planning.sql"));
+      await isolated.exec(sql("20261130160000_staffing_preference_controls.sql"));
+      expect(await legacyState(isolated)).toEqual(existing);
+    } finally { await isolated.close(); }
+  }, 30000);
   it("runs the catalog preflight read-only before and after migration", async () => {
     expect(initialReport.read_only).toBe("on");
     expect(initialReport.required_columns.every(column => column.ok)).toBe(true);
@@ -108,7 +134,7 @@ describe("staffing rollout against an existing POS database", () => {
   });
   it("uses sortable, unique Staffing timestamps in dependency order", async () => {
     const sorted = readdirSync(directory).filter(file => file.includes("staffing")).sort();
-    expect(sorted).toEqual([...migrations, "20261109180000_staffing_self_service.sql", "20261109200000_staffing_request_amendment.sql", "20261109210000_staffing_payroll_documents_proxy.sql", "20261111170000_staffing_warnings.sql", "20261111190000_staffing_point_adjustments.sql", "20261120120000_staffing_telegram_simplification.sql", "20261120140000_staffing_group_attendance.sql", "20261120160000_staffing_attendance_anomaly_review.sql", "20261120180000_staffing_weekly_activities.sql", "20261120200000_staffing_batch_attendance.sql"]);
+    expect(sorted).toEqual([...migrations, "20261109180000_staffing_self_service.sql", "20261109200000_staffing_request_amendment.sql", "20261109210000_staffing_payroll_documents_proxy.sql", "20261111170000_staffing_warnings.sql", "20261111190000_staffing_point_adjustments.sql", "20261120120000_staffing_telegram_simplification.sql", "20261120140000_staffing_group_attendance.sql", "20261120160000_staffing_attendance_anomaly_review.sql", "20261120180000_staffing_weekly_activities.sql", "20261120200000_staffing_batch_attendance.sql", "20261130120000_staffing_schedule_assignments.sql", "20261130140000_staffing_schedule_planning.sql", "20261130160000_staffing_preference_controls.sql"]);
     expect(sorted.every(file => /^\d{14}_/.test(file))).toBe(true);
     const isolated = await baseline();
     try { await expect(isolated.exec(sql(sorted[1]))).rejects.toThrow(/staffing_shifts/); }
@@ -150,7 +176,7 @@ describe("staffing rollout against an existing POS database", () => {
       const file = join(directory, "preflight.json"); writeFileSync(file, JSON.stringify(initialReport));
       const result = spawnSync(process.execPath, ["scripts/staffing-migrations.mjs", "--manual", "--preflight", file], { encoding: "utf8" });
       expect(result.status).toBe(0);
-      const plan = JSON.parse(result.stdout); expect(plan.pending).toHaveLength(17); expect(plan.preflightAccepted).toBe(true);
+      const plan = JSON.parse(result.stdout); expect(plan.pending).toHaveLength(20); expect(plan.preflightAccepted).toBe(true);
     } finally { rmSync(directory, { recursive: true, force: true }); }
   });
 

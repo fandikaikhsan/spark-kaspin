@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 export type AttendanceUpdate = {
   updateId: number;
-  kind: "start" | "check_in" | "check_out" | "cancel" | "confirm" | "report" | "location" | "photo" | "schedule" |
+  kind: "identity" | "start" | "check_in" | "check_out" | "cancel" | "confirm" | "report" | "location" | "photo" | "schedule" |
     "menu" | "balance" | "history" | "income" | "leave_status" | "cash_status" | "help" |
     "swap_start" | "swap_pick" | "swap_accept" | "swap_reject" | "swap_cancel" |
     "request_start" | "request_pick" | "request_input" | "document" | "proxy_check_in" | "proxy_check_out" | "batch_confirm" | "batch_cancel";
@@ -86,7 +86,7 @@ export function normalizeUpdate(update: unknown, botUsername: string): Attendanc
     const parts = text.trim().split(/\s+/);
     const [name, target, extra] = parts[0].split("@");
     if (extra || (target && target.toLowerCase() !== botUsername.toLowerCase())) return null;
-    const commands: Record<string, AttendanceUpdate["kind"]> = { "/start": "start", "/masuk": "check_in", "/pulang": "check_out", "/batal": "cancel", "/jadwal": "schedule", "/menu": "menu", "/saldo": "balance", "/absensi": "history", "/absen": "history", "/penghasilan": "income", "/izin": "leave_status", "/kasbon": "cash_status", "/tukar": "swap_start", "/bantuan": "help" };
+    const commands: Record<string, AttendanceUpdate["kind"]> = { "/cek": "identity", "/start": "start", "/masuk": "check_in", "/pulang": "check_out", "/batal": "cancel", "/jadwal": "schedule", "/menu": "menu", "/saldo": "balance", "/absensi": "history", "/absen": "history", "/penghasilan": "income", "/izin": "leave_status", "/kasbon": "cash_status", "/tukar": "swap_start", "/bantuan": "help" };
     if (name === "/lembur" && parts.length === 1 && chat.type === "private") return { ...base, kind: "request_start", choice: "overtime" };
     const kind = commands[name];
     if ((kind === "check_in" || kind === "check_out") && parts.length > 1) {

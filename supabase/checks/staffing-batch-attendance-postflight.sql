@@ -6,7 +6,7 @@ select
  current_setting('transaction_read_only')='on'as read_only,
  (select bool_and(to_regclass('public.'||name)is not null)from required)as capture_tables_present,
  (select bool_and(c.relrowsecurity and not has_table_privilege('anon',c.oid,'select,insert,update,delete')and not has_table_privilege('authenticated',c.oid,'select,insert,update,delete'))from required r join pg_class c on c.oid=to_regclass('public.'||r.name))as capture_tables_private,
- position('staffing_batch_start'in pg_get_functiondef('public.staffing_apply_update(jsonb)'::regprocedure))>0 and position('staffing_apply_update_v20'in pg_get_functiondef('public.staffing_apply_update(jsonb)'::regprocedure))>0 as batch_and_legacy_dispatcher,
+ position('staffing_batch_start'in (pg_get_functiondef('public.staffing_apply_update(jsonb)'::regprocedure)||coalesce(pg_get_functiondef(to_regprocedure('public.staffing_apply_update_planning_base(jsonb)')),'')))>0 and position('staffing_apply_update_v20'in (pg_get_functiondef('public.staffing_apply_update(jsonb)'::regprocedure)||coalesce(pg_get_functiondef(to_regprocedure('public.staffing_apply_update_planning_base(jsonb)')),'')))>0 as batch_and_legacy_dispatcher,
  to_regprocedure('public.staffing_resolve_unplanned(uuid,boolean,jsonb)')is not null as manager_resolution_available,
  position('unplanned_attendance'in pg_get_functiondef('public.staffing_payroll_source(uuid,boolean,uuid,date,date)'::regprocedure))>0 as unresolved_payroll_guard,
  position('staffing_note_suffix'in pg_get_functiondef('public.staffing_notify_personal_result()'::regprocedure))>0 and position('staffing_note_suffix'in pg_get_functiondef('public.staffing_decide_overtime(uuid,boolean,uuid,text,text)'::regprocedure))>0 as optional_notes_formatted,
