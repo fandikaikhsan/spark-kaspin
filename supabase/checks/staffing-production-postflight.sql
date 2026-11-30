@@ -34,8 +34,8 @@ select
     and has_function_privilege('service_role',oid,'execute')
   ),false)from functions_checked)as function_permissions_correct,
   coalesce(
-    position('staffing_apply_update_v4'in pg_get_functiondef(to_regprocedure('public.staffing_apply_update(jsonb)')))>0
-    and position('staffing_lock_group'in pg_get_functiondef(to_regprocedure('public.staffing_apply_update(jsonb)')))>0
+    position('staffing_apply_update_v4'in (pg_get_functiondef(to_regprocedure('public.staffing_apply_update(jsonb)'))||coalesce(pg_get_functiondef(to_regprocedure('public.staffing_apply_update_planning_base(jsonb)')),'')))>0
+    and position('staffing_lock_group'in (pg_get_functiondef(to_regprocedure('public.staffing_apply_update(jsonb)'))||coalesce(pg_get_functiondef(to_regprocedure('public.staffing_apply_update_planning_base(jsonb)')),'')))>0
     and position('staffing_attendance_update_v3'in pg_get_functiondef(to_regprocedure('public.staffing_apply_update_v4(jsonb)')))>0,
     false
   )as telegram_dispatcher_current,

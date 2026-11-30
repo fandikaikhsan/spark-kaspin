@@ -24,5 +24,10 @@ describe("schedule settings HTTP boundary", () => {
   it("bounds the submitted catalogs and reports concurrent edits as conflicts", async () => {
     for (const data of [null, [], { ...body, store_id: "bad" }, { ...body, roles: Array(51).fill({ name: "Cs" }) }, { ...body, sessions: [] }]) expect((await POST(req(data))).status).toBe(400);
     expect(calls.rpc).not.toHaveBeenCalled(); calls.rpc.mockResolvedValueOnce({ error: { message: "SCHEDULE_STALE" } }); expect((await POST(req())).status).toBe(409);
+  });  it("binds draft settings changes to the weekly schedule version", async () => {
+    expect((await POST(req({ ...body, week_start: "2026-11-30", schedule_version: "schedule-version" }))).status).toBe(200);
+    expect(calls.rpc).toHaveBeenCalledWith("staffing_save_schedule_settings_week", expect.objectContaining({ p_actor: "scoped-manager", p_week: "2026-11-30", p_schedule_version: "schedule-version" }));
+    expect((await POST(req({ ...body, week_start: "2026-12-01", schedule_version: "schedule-version" }))).status).toBe(400);
   });
+
 });

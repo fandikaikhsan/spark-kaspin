@@ -6,7 +6,7 @@ export const SNAP_MINUTES = 30;
 export type ScheduledShift = Shift & { full_name: string; locked: boolean; editable: boolean };
 export type BusyShift = Pick<Shift, "id" | "staff_id" | "starts_at" | "ends_at">;
 export type ScheduleRole = { id: string; name: string };
-export type ScheduleSession = { code: string; starts_at: string; ends_at: string };
+export type ScheduleSession = { code: string; starts_at: string; ends_at: string; headcount?: number | null; default_headcount?: number };
 export type ScheduleSettings = { roles: ScheduleRole[]; sessions: ScheduleSession[]; settings_version: string };
 export type ScheduleWeek = Partial<ScheduleSettings> & {
   store: StaffingStore;
@@ -15,6 +15,8 @@ export type ScheduleWeek = Partial<ScheduleSettings> & {
   staff: Staff[];
   shifts: ScheduledShift[];
   busy: BusyShift[];
+  context?: import("./schedule-preferences").ContextShift[];
+  leave?: import("./schedule-preferences").ScheduleLeave[];
 };
 export type PlanShift = ScheduledShift & { persisted: boolean };
 export type ShiftFragment = { shift: PlanShift; day: number; start: number; end: number; lane: number; lanes: number; continued: boolean; continues: boolean };
