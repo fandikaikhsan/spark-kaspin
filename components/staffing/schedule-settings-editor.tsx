@@ -24,7 +24,7 @@ export function ScheduleSettingsForm({ store, settings, week, scheduleVersion, o
     event.preventDefault(); setSaving(true); setError("");
     try {
       const response = await fetch("/api/staffing/schedule/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ store_id: store.id, version: settings.settings_version, roles: roles.map(r => ({ id: r.id || null, name: r.name.trim() })), sessions, ...(week ? { week_start: week, schedule_version: scheduleVersion } : {}) }) });
-      if (response.status === 401) { window.location.assign("/login?next=/staffing/stores/settings"); return; }
+      if (response.status === 401) { window.location.assign("/login?next=%2Fstaffing%2Fsettings%3Fsection%3Dschedule"); return; }
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Pengaturan gagal disimpan.");
       setChanged(false); onDirtyChange?.(false); onSaved(result);
@@ -52,7 +52,7 @@ export function ScheduleSettingsEditor(props: SettingsProps & { onClose: () => v
   const [saving, setSaving] = useState(false);
   const close = () => { if (!saving) props.onClose(); };
   return <Modal title="Atur sesi dan role" description={`${props.store.name} · ${props.store.time_zone}`} className="planner-settings-modal" onClose={close}>
-    <Link className="planner-settings-button store-settings-link" href={`/staffing/stores/settings?store=${props.store.id}`} target="_blank" rel="noopener noreferrer">Buka Pengaturan Store ↗</Link>
+    <Link className="planner-settings-button store-settings-link" href={`/staffing/settings?section=schedule&store=${props.store.id}`} target="_blank" rel="noopener noreferrer">Buka Pengaturan Role dan Sesi ↗</Link>
     <ScheduleSettingsForm {...props} onClose={close} onBusyChange={setSaving} />
   </Modal>;
 }

@@ -1147,8 +1147,10 @@ fieldset:disabled .staff-multi-select { pointer-events:none;opacity:.6; }
 .planner-settings-modal { width:min(850px,calc(100vw - 32px)); }
 .store-settings-link { margin-bottom:20px;text-decoration:none; }
 .store-schedule-settings { max-width:1160px; }
-.store-schedule-settings .ops-filterbar { align-items:center; }
-.store-schedule-settings .ops-filterbar>a { margin-left:auto; }
+.store-schedule-settings .ops-filterbar { align-items:flex-end; }
+.store-schedule-settings .ops-filterbar select { height:40px;box-sizing:border-box; }
+.store-schedule-timezone { min-height:40px;display:inline-flex;align-items:center; }
+.store-schedule-settings .ops-filterbar>a { margin-left:auto;align-self:flex-end;min-height:40px;box-sizing:border-box; }
 .store-schedule-form .planner-settings-fields { padding:16px;gap:14px; }
 .store-schedule-form .planner-fill-footer { justify-content:flex-end; }
 .store-session-actions { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
