@@ -6,7 +6,7 @@ export const SNAP_MINUTES = 30;
 export type ScheduledShift = Shift & { full_name: string; locked: boolean; editable: boolean };
 export type BusyShift = Pick<Shift, "id" | "staff_id" | "starts_at" | "ends_at">;
 export type ScheduleRole = { id: string; name: string };
-export type ScheduleSession = { code: string; starts_at: string; ends_at: string; headcount?: number | null; default_headcount?: number };
+export type ScheduleSession = { code: string; starts_at: string; ends_at: string; headcount?: number | null; default_headcount?: number; color?: string | null; male_headcount?: number };
 export type ScheduleSettings = { roles: ScheduleRole[]; sessions: ScheduleSession[]; settings_version: string };
 export type ScheduleWeek = Partial<ScheduleSettings> & {
   store: StaffingStore;
@@ -160,6 +160,43 @@ export const SESSION_COLORS: Record<string, { color: string; ink: string }> = {
   S3: { color: "#ffad59", ink: "#172c39" }, S4: { color: "#8d5cf4", ink: "#ffffff" },
   S5: { color: "#183f70", ink: "#ffffff" }, Libur: { color: "#d9394d", ink: "#ffffff" },
 };
+export const DEFAULT_SCHEDULE_SESSIONS: ScheduleSession[] = [
+  { code: "S1", starts_at: "06:00", ends_at: "14:00" },
+  { code: "S2", starts_at: "08:00", ends_at: "16:00" },
+  { code: "S3", starts_at: "14:00", ends_at: "22:00" },
+  { code: "S4", starts_at: "18:00", ends_at: "02:00" },
+  { code: "S5", starts_at: "22:00", ends_at: "06:00" },
+];
+export function colorInk(color: string): string {
+  const channels = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  return luminance > 0.179 ? "#172c39" : "#ffffff";
+}
+export function sessionColor(session: Pick<ScheduleSession, "code" | "color">) {
+  const fallback = SESSION_COLORS[session.code] || SESSION_COLORS.S1;
+  if (!session.color || !/^#[0-9a-f]{6}$/i.test(session.color)) return fallback;
+  return { color: session.color, ink: colorInk(session.color) };
+}
+/** Match the complete shift, including overnight duration, never its fragment. */
+export function matchingSession(shift: Pick<Shift, "starts_at" | "ends_at" | "session_code">, zone: string, sessions = DEFAULT_SCHEDULE_SESSIONS): ScheduleSession | undefined {
+  const day = localTime(shift.starts_at, zone).slice(0, 10);
+  const matches = (session: ScheduleSession) => {
+    const times = sessionTimes(day, session, zone);
+    return Date.parse(times.starts_at) === Date.parse(shift.starts_at) && Date.parse(times.ends_at) === Date.parse(shift.ends_at);
+  };
+  return sessions.find(s => s.code === shift.session_code && matches(s)) || sessions.find(matches);
+}
+export function shiftSessionColor(shift: Pick<Shift, "starts_at" | "ends_at" | "session_code">, zone: string, sessions = DEFAULT_SCHEDULE_SESSIONS) {
+  const session = matchingSession(shift, zone, sessions);
+  if (session) return sessionColor(session);
+  const clock = localTime(shift.starts_at, zone).slice(11, 16);
+  const minute = Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
+  const color = SCHEDULE_BANDS.find(band => minute >= band.from && minute < band.to)!.color;
+  return { color, ink: colorInk(color) };
+}
+export function schedulingRoster(staff: Staff[], storeId: string, includeRegion: boolean): Staff[] {
+  return staff.filter(person => person.active && (includeRegion || person.home_store_id === storeId));
+}
 export function shiftCaption(shift: Pick<Shift, "label" | "session_code" | "role_names">): string {
   return [shift.session_code, ...(shift.role_names || []), shift.label !== "Shift" && shift.label !== shift.session_code ? shift.label : ""].filter(Boolean).join(" · ") || shift.label;
 }

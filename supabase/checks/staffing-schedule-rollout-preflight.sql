@@ -1,4 +1,4 @@
--- READ ONLY: inspect prerequisites and objects for the three scheduling updates.
+-- READ ONLY: inspect prerequisites and objects for the scheduling updates.
 -- Run the complete file in a fresh SQL Editor query on the intended project.
 -- This does not apply migrations, repair history, or read employee/POS records.
 -- Object presence is NOT proof that the matching migration was fully applied.
@@ -32,7 +32,10 @@ with foundation(signature,kind) as (values
  ('20261130140000','Gender, planning and /cek','function','staffing_staff_detail_planning_base(uuid,boolean,uuid)',null),
  ('20261130140000','Gender, planning and /cek','function','staffing_apply_update_planning_base(jsonb)',null),
  ('20261130160000','Percentage and colleague controls','weights_defaults','staffing_schedule_preferences_defaults()',null),
- ('20261130160000','Percentage and colleague controls','weights_validation','staffing_save_schedule_preferences(uuid,boolean,uuid,text,jsonb)',null)
+ ('20261130160000','Percentage and colleague controls','weights_validation','staffing_save_schedule_preferences(uuid,boolean,uuid,text,jsonb)',null),
+ ('20261130180000','Store colors, coverage and inactive account messages','column','staffing_schedule_sessions.color','text'),
+ ('20261130180000','Store colors, coverage and inactive account messages','column','staffing_schedule_sessions.male_headcount','integer'),
+ ('20261130180000','Store colors, coverage and inactive account messages','function','staffing_store_schedule_settings(uuid,boolean,uuid)',null)
 ), checked as (
  select e.*,case e.kind
   when 'table' then to_regclass('public.'||object_name) is not null
