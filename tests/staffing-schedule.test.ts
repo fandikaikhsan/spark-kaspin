@@ -83,3 +83,29 @@ describe("schedule sessions and roles", () => {
   expect(plannerDirty([{ ...s, role_ids: ["cs", "lp"] }], [{ ...s, role_ids: ["lp", "cs"] }])).toBe(false);
  });
 });
+
+
+describe("store-specific session matching", () => {
+ it("recognizes exact hours without metadata and retains the same color across midnight", async () => {
+  const { shiftSessionColor, matchingSession } = await import("@/lib/staffing/schedule");
+  const s = shift("custom", 1080, 1560), sessions = [{code:"S4",starts_at:"18:00",ends_at:"02:00",color:"#123456"}];
+  expect(matchingSession(s, zone, sessions)?.code).toBe("S4");
+  expect(shiftSessionColor(s, zone, sessions)).toEqual({color:"#123456",ink:"#ffffff"});
+  expect(fragments([s],week,zone).map(p=>shiftSessionColor(p.shift,zone,sessions).color)).toEqual(["#123456","#123456"]);
+  expect(matchingSession(moveShift(s,1110,1590,week,zone),zone,sessions)).toBeUndefined();
+  expect(matchingSession({...s,session_code:"S1"},zone,sessions)?.code).toBe("S4");
+  expect(matchingSession({...s,ends_at:new Date(Date.parse(s.ends_at)+86400000).toISOString()},zone,sessions)).toBeUndefined();
+ });
+ it("uses independent store palettes and readable text on light colors", async () => {
+  const { shiftSessionColor } = await import("@/lib/staffing/schedule");
+  const s=shift("day",360,840);
+  expect(shiftSessionColor(s,zone,[{code:"S1",starts_at:"06:00",ends_at:"14:00",color:"#ffffff"}])).toEqual({color:"#ffffff",ink:"#172c39"});
+  expect(shiftSessionColor(s,zone).color).toBe("#ffe45c");
+ });
+ it("expands generation candidates only within the roster authorized by the server", async () => {
+  const { schedulingRoster }=await import("@/lib/staffing/schedule");
+  const people=[{...staff[0],home_store_id:"A"},{...staff[1],home_store_id:"B"},{...staff[0],id:"inactive",home_store_id:"B",active:false}];
+  expect(schedulingRoster(people,"A",false).map(s=>s.id)).toEqual([staff[0].id]);
+  expect(schedulingRoster(people,"A",true).map(s=>s.id)).toEqual([staff[0].id,staff[1].id]);
+ });
+});

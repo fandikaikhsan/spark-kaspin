@@ -2,7 +2,7 @@ import { localTime, type Staff } from "./model";
 import { addDays, sessionTimes, type PlanShift, type ScheduleSession, type ScheduleWeek } from "./schedule";
 import { allowedOn, colleagueRules, dateRange, inferSession, leaveFor, overlaps, schedulePreferences, transitionAllowed, type ColleagueRule, type ContextShift, type SchedulePreferences } from "./schedule-preferences";
 export type PlanningIssue = { code: string; message: string; level: "warning" | "error"; staff_id?: string; date?: string };
-export type Coverage = { date: string; session: string; count: number; target: number; men: number };
+export type Coverage = { date: string; session: string; count: number; target: number; men: number; menTarget: number };
 export type GenerationResult = { shifts: PlanShift[]; issues: PlanningIssue[]; coverage: Coverage[]; added: number };
 type Row = ContextShift & { store_id?: string };
 type Pattern = { rows: PlanShift[]; run: number; previous: string | null; work: number; morning: number; score: number; sessions: number[] };
@@ -120,13 +120,13 @@ export function inspectSchedule(data: ScheduleWeek, draft: PlanShift[], selected
     const dayRows = draft.filter(s => dateOf(s, zone) === date), goal = targets(sessions, dayRows.length);
     sessions.forEach((session, index) => {
       const own = dayRows.filter(s => inferSession(s, sessions, zone) === session.code), men = own.filter(s => byId.get(s.staff_id)?.gender === "pria").length;
-      coverage.push({ date, session: session.code, count: own.length, target: goal[index], men });
+      coverage.push({ date, session: session.code, count: own.length, target: goal[index], men, menTarget: Math.min(goal[index], session.male_headcount ?? 1) });
     });
   }
-  const shortages = coverage.filter(c => c.count < c.target), excess = coverage.filter(c => c.count > c.target), noMen = coverage.filter(c => c.target > 0 && !c.men);
+  const shortages = coverage.filter(c => c.count < c.target), excess = coverage.filter(c => c.count > c.target), noMen = coverage.filter(c => c.men < c.menTarget);
   if (shortages.length) issue({ code: "coverage", level: "warning", message: `${shortages.length} sesi di bawah target staff (${shortages.slice(0, 4).map(c => `${c.date.slice(5)} ${c.session} ${c.count}/${c.target}`).join(", ")}${shortages.length > 4 ? ", …" : ""}).` });
   if (excess.length) issue({ code: "coverage", level: "warning", message: `${excess.length} sesi di atas target staff.` });
-  if (noMen.length) issue({ code: "male_coverage", level: "warning", message: `${noMen.length} sesi belum memiliki staff pria.` });
+  if (noMen.length) issue({ code: "male_coverage", level: "warning", message: `${noMen.length} sesi belum memenuhi target staff pria.` });
   if (selectedStaff.some(s => !s.gender)) issue({ code: "gender", level: "warning", message: "Lengkapi gender staff untuk pemerataan pria per sesi." });
   return { issues, coverage };
 }
@@ -208,7 +208,7 @@ export function generateSchedule(data: ScheduleWeek, draft: PlanShift[], selecte
     const report = inspectSchedule(data, shifts, staff);
     const missing = staff.reduce((n, person) => n + Math.max(0, 6 - new Set(immutableRows(data, shifts).filter(s => s.staff_id === person.id && dateOf(s, zone) >= week && dateOf(s, zone) < end).map(s => dateOf(s, zone))).size), 0);
     const personal = staff.reduce((n, person) => n + personalCost(person, immutableRows(data, shifts)), 0);
-    return personal + missing * 10000 + report.issues.filter(i => i.level === "error").length * 100000 + report.issues.filter(i => i.code === "together").length * 50000 + report.coverage.reduce((n, c) => n + (c.count - c.target) ** 2 * 12 + (c.target > 0 && !c.men ? 10 : 0), 0);
+    return personal + missing * 10000 + report.issues.filter(i => i.level === "error").length * 100000 + report.issues.filter(i => i.code === "together").length * 50000 + report.coverage.reduce((n, c) => n + (c.count - c.target) ** 2 * 12 + Math.max(0, c.menTarget - c.men) * 10, 0);
   }
   let best = [...draft], bestScore = Infinity;
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -238,7 +238,7 @@ export function generateSchedule(data: ScheduleWeek, draft: PlanShift[], selecte
           for (const row of compatible) {
             const day = dates.indexOf(dateOf(row, zone)), index = sessions.findIndex(s => s.code === row.session_code), target = sessions[index].headcount ?? sessions[index].default_headcount ?? staff.length * 6 / 35;
             score += ((counts[day][index] + 1 - target) ** 2 - (counts[day][index] - target) ** 2) * 12;
-            if (pool.person.gender === "pria" && !men[day][index] && target > 0) score -= 22;
+            if (pool.person.gender === "pria" && men[day][index] < Math.min(target, sessions[index].male_headcount ?? 1)) score -= 22;
           }
           score += personalCost(pool.person, [...own, ...compatible]) - initialPersonal;
           score += random();

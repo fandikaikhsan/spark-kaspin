@@ -2,12 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const calls = vi.hoisted(() => ({ actor: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/lib/staffing/service", async () => ({ ...await vi.importActual<typeof import("@/lib/staffing/service")>("@/lib/staffing/service"), staffingActor: calls.actor }));
 vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdmin: () => ({ rpc: calls.rpc }) }));
-import { POST } from "@/app/api/staffing/schedule/settings/route";
+import { GET, POST } from "@/app/api/staffing/schedule/settings/route";
 import { StaffingError } from "@/lib/staffing/service";
 const body = { store_id: "10000000-0000-0000-0000-000000000001", version: "v", roles: [{ name: "Cs" }], sessions: ["S1", "S2", "S3", "S4", "S5"].map(code => ({ code, starts_at: "08:00", ends_at: "16:00" })) };
 const req = (value: unknown = body, origin = "http://local", type = "application/json") => new Request("http://local/api/staffing/schedule/settings", { method: "POST", headers: { "Content-Type": type, Origin: origin }, body: JSON.stringify(value) });
 beforeEach(() => { vi.clearAllMocks(); calls.actor.mockResolvedValue({ p_actor: "scoped-manager", p_bootstrap: false }); calls.rpc.mockResolvedValue({ data: {}, error: null }); });
 describe("schedule settings HTTP boundary", () => {
+  it("reads central store settings with session-derived authorization", async () => {
+    expect((await GET(new Request("http://local/api/staffing/schedule/settings?store="+body.store_id))).status).toBe(200);
+    expect(calls.rpc).toHaveBeenCalledWith("staffing_store_schedule_settings", {p_actor:"scoped-manager",p_bootstrap:false,p_store:body.store_id});
+    calls.rpc.mockResolvedValueOnce({error:{message:"FORBIDDEN"}});
+    expect((await GET(new Request("http://local/api/staffing/schedule/settings?store="+body.store_id))).status).toBe(403);
+    calls.rpc.mockClear();expect((await GET(new Request("http://local/api/staffing/schedule/settings?store=bad"))).status).toBe(400);expect(calls.rpc).not.toHaveBeenCalled();
+  });
   it("derives the actor from the session and forwards only branch configuration fields", async () => {
     expect((await POST(req({ ...body, p_actor: null, p_bootstrap: true }))).status).toBe(200);
     expect(calls.rpc).toHaveBeenCalledWith("staffing_save_schedule_settings", { p_actor: "scoped-manager", p_bootstrap: false, p_store: body.store_id, p_version: "v", p_roles: body.roles, p_sessions: body.sessions });

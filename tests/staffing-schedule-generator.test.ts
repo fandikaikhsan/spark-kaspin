@@ -21,6 +21,16 @@ describe('weekly constrained staffing generator',()=>{
  it('flags approved leave against an existing overnight carry-in using the actual leave date',()=>{const d=fixture([person('A')]);d.leave=[{id:'monday',staff_id:'A',kind:'sick',status:'approved',dates:[week],time_zone:zone}];const report=inspectSchedule(d,[existing(d,'A','2026-11-29','S5')]);expect(report.issues.find(i=>i.code==='leave')?.message).toContain('2026-11-30');});
  it('returns partial results with unmet-rule warnings when preferences make six workdays impossible',()=>{const d=fixture([person('Only S5',{allowed_sessions:['S5'],off_day:7})]);const r=generateSchedule(d,[],d.staff,rng());expect(hard(r)).toEqual([]);expect(r.shifts.length).toBeLessThan(6);expect(r.issues.some(i=>i.code==='unfilled')).toBe(true);});
  it('reports coverage and missing male staffing instead of inventing gender or exceeding hard rules',()=>{const d=fixture([person('A',{},null),person('B')]);d.sessions=d.sessions!.map(s=>({...s,headcount:4}));const r=generateSchedule(d,[],d.staff,rng());expect(hard(r)).toEqual([]);expect(r.issues.map(i=>i.code)).toEqual(expect.arrayContaining(['coverage','male_coverage','gender']));expect(r.coverage.every(c=>c.target===4)).toBe(true);});
+ it('uses the configured male target rather than a fixed one-man rule',()=>{
+  const d=fixture([person('M',{},'pria'),person('F')]);
+  d.sessions=d.sessions!.map(s=>({...s,headcount:2,male_headcount:0}));
+  let report=inspectSchedule(d,[existing(d,'F',week,'S1')]);
+  expect(report.issues.some(i=>i.code==='male_coverage')).toBe(false);
+  d.sessions[0].male_headcount=2;
+  report=inspectSchedule(d,[existing(d,'M',week,'S1'),existing(d,'F',week,'S1')]);
+  expect(report.coverage.find(c=>c.date===week&&c.session==='S1')).toMatchObject({men:1,menTarget:2});
+  expect(report.issues.some(i=>i.code==='male_coverage')).toBe(true);
+ });
  it('reports an unmet morning allocation target rather than claiming every preference was fulfilled',()=>{const d=fixture([person('A',{allowed_sessions:['S3'],morning_percent:100})]);const r=generateSchedule(d,[],d.staff,rng());expect(hard(r)).toEqual([]);expect(r.shifts).toHaveLength(6);expect(r.issues.some(i=>i.code==='preference_target')).toBe(true);});
  it('surfaces existing manual leave, pairing, preference and transition conflicts without changing the schedule',()=>{const d=fixture([person('A',{allowed_sessions:['S1','S2'],off_day:1})]);const rows=[existing(d,'A',week,'S5'),existing(d,'A','2026-12-01','S1')];d.leave=[{id:'leave',staff_id:'A',kind:'sick',status:'approved',dates:['2026-12-01'],time_zone:zone}];const report=inspectSchedule(d,rows);expect(report.issues.map(i=>i.code)).toEqual(expect.arrayContaining(['leave','transition','preference']));expect(rows).toHaveLength(2);});
  it('targets the session percentages while still respecting hard scheduling rules',()=>{const d=fixture([person('Weighted',{session_weights:{S1:70,S2:30,S3:0,S4:0,S5:0},preferred_sessions:['S1','S2']})]);d.week_start='2026-12-07';const result=generateSchedule(d,[],d.staff,rng());expect(hard(result)).toEqual([]);expect(result.shifts.filter(s=>s.session_code==='S1')).toHaveLength(4);expect(result.shifts.filter(s=>s.session_code==='S2')).toHaveLength(2);expect(result.issues.some(i=>i.code==='preference_target')).toBe(false);});

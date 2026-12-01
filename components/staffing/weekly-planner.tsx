@@ -10,8 +10,9 @@ import { PlannerIcon } from "./planner-icons";
 import { generateSchedule, inspectSchedule, type GenerationResult } from "@/lib/staffing/schedule-generator";
 import type { ScheduleLeave } from "@/lib/staffing/schedule-preferences";
 import { StaffMultiSelect } from "./staff-multi-select";
+import { ScheduleSessionLegend } from "./schedule-session-legend";
 import { ScheduleSettingsEditor } from "./schedule-settings-editor";
-import { SESSION_COLORS, sessionTimes, shiftCaption, schedulePaint, addDays, allocation, clippedMinutes, conflictFor, DAY_MINUTES, fragments, hoursLabel, mondayOf, moveShift, plannerDirty, shiftRange, SNAP_MINUTES, timeLabel, validPlacement, WEEK_MINUTES, type PlanShift, type ScheduleWeek, type ScheduleRole, type ScheduleSession, type ScheduleSettings } from "@/lib/staffing/schedule";
+import { schedulingRoster, shiftSessionColor, sessionTimes, shiftCaption, addDays, allocation, clippedMinutes, conflictFor, DAY_MINUTES, fragments, hoursLabel, mondayOf, moveShift, plannerDirty, shiftRange, SNAP_MINUTES, timeLabel, validPlacement, WEEK_MINUTES, type PlanShift, type ScheduleWeek, type ScheduleRole, type ScheduleSession, type ScheduleSettings } from "@/lib/staffing/schedule";
 
 const DAY_NAMES = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 const FULL_DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
@@ -69,6 +70,7 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newSession, setNewSession] = useState("");
   const [randomOpen, setRandomOpen] = useState(false);
+  const [generationRegion, setGenerationRegion] = useState(false);
   const [generationSelection, setGenerationSelection] = useState<string[]>([]);
   const [generationStaffIds, setGenerationStaffIds] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
@@ -86,12 +88,13 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
   const shown = useMemo(() => preview ? draft.map((shift) => shift.id === preview.id ? preview : shift) : draft, [draft, preview]);
   const pieces = useMemo(() => fragments(shown, week, zone), [shown, week, zone]);
   const roster = ready ? data.staff.filter((s) => (allRegion || s.home_store_id === storeId) && `${s.full_name} ${s.code}`.toLowerCase().includes(query.toLowerCase())) : [];
-  const schedulingStaff = ready ? data.staff.filter(s => s.active && (allRegion || s.home_store_id === storeId)) : [];
+  const schedulingStaff = ready ? schedulingRoster(data.staff, storeId, allRegion) : [];
+  const generationRoster = ready ? schedulingRoster(data.staff, storeId, generationRegion) : [];
   const report = useMemo(() => ready ? inspectSchedule(data, draft, data.staff.filter(s => allRegion || s.home_store_id === storeId)) : { issues: [], coverage: [] }, [ready, data, draft, allRegion, storeId]);
   const generationReport = useMemo(() => ready && generation ? inspectSchedule(data, draft, data.staff.filter(s => generationStaffIds.includes(s.id))) : null, [ready, generation, generationStaffIds, data, draft]);
   const candidates = generationReport ? [...report.issues.filter(i => i.level === "error" || i.code === "leave"), ...generationReport.issues] : report.issues.filter(i => !["unfilled", "male_coverage", "gender", "coverage", "together"].includes(i.code));
   const visibleIssues = candidates.filter((issue, i) => candidates.findIndex(other => other.message === issue.message && other.code === issue.code) === i);
-  const chosenStaff = schedulingStaff.filter(person => generationSelection.includes(person.id));
+  const chosenStaff = generationRoster.filter(person => generationSelection.includes(person.id));
   const planned = [...shown, ...busy];
   const totalMinutes = shown.reduce((sum, shift) => sum + clippedMinutes(shift, week, zone), 0);
   const conflicts = shown.filter((shift) => conflictFor(shift, shown, busy));
@@ -235,12 +238,12 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
         <div className="planner-section-heading"><h2>Staff</h2><span>{roster.length} orang</span></div>
         <label className="planner-search"><span className="ops-sr-only">Pilih sesi</span><select aria-label="Pilih sesi" value={newSession} onChange={e => setNewSession(e.target.value)}><option value="">Pilih sesi</option>{(data.sessions || []).map(p => <option key={p.code} value={p.code}>{p.code} · {p.starts_at}–{p.ends_at}</option>)}</select></label>
         <label className="planner-search"><span className="ops-sr-only">Cari staff</span><input placeholder="Cari staff" value={query} onChange={e => setQuery(e.target.value)} /></label>
-        <label className="planner-checkbox"><input type="checkbox" checked={allRegion} onChange={(e) => setAllRegion(e.target.checked)} />Staff dari seluruh region akses</label>
+        <label className="planner-checkbox"><input type="checkbox" checked={allRegion} onChange={(e) => setAllRegion(e.target.checked)} />Staff dari seluruh region</label>
         <div className="planner-roster-list">
           {roster.map((person) => {
             const stats = allocation(person.id, planned, week, zone);
-            return <article className={`planner-person ${draggingStaff === person.id ? "is-dragging" : ""}`} key={person.id} draggable={!saving} onDragStart={(e) => { e.dataTransfer.setData(CARD_TYPE, person.id); e.dataTransfer.effectAllowed = "copy"; setDraggingStaff(person.id); }} onDragEnd={() => setDraggingStaff(null)}>
-              <div className="planner-person-heading"><strong>{person.full_name}</strong><span aria-hidden="true">⠿</span></div>
+            return <article className={`planner-person ${person.gender ? `is-${person.gender}` : ""} ${draggingStaff === person.id ? "is-dragging" : ""}`} key={person.id} draggable={!saving} onDragStart={(e) => { e.dataTransfer.setData(CARD_TYPE, person.id); e.dataTransfer.effectAllowed = "copy"; setDraggingStaff(person.id); }} onDragEnd={() => setDraggingStaff(null)}>
+              <div className="planner-person-heading"><strong>{person.full_name}</strong><span className="ops-sr-only">{person.gender === "pria" ? "Pria" : person.gender === "wanita" ? "Wanita" : "Gender belum diatur"}</span><span aria-hidden="true">⠿</span></div>
               <div className="planner-person-hours"><span>{hoursLabel(stats.minutes)} jam</span><span>{stats.days.length} hari</span></div>
               <div className="planner-progress"><span style={{ width: `${Math.min(100, stats.days.length / 6 * 100)}%` }} /></div>
               <div className="planner-leave-notices"><LeaveBadges leaves={data.leave || []} staffId={person.id} /></div>
@@ -252,7 +255,7 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
         <Link className="planner-manage-link" href="/staffing/staff" onClick={(e) => { if (!discardAllowed()) e.preventDefault(); }}>Kelola data staff ↗</Link>
       </aside>
       <section className="planner-timetable" aria-label="Timetable mingguan">
-        <div className="planner-calendar-heading"><div><h2>{dateLabel(week)} – {dateLabel(addDays(week, 6))}</h2><p>Snap 30 menit · geser kartu untuk pindah · tarik tepi atas/bawah untuk ubah jam</p></div><div className="planner-view-controls"><span>{shown.length} shift</span><div role="group" aria-label="Tampilan kartu"><button type="button" aria-pressed={wideCards} onClick={() => setWideCards(true)}>Lebar</button><button type="button" aria-pressed={!wideCards} onClick={() => setWideCards(false)}>Ringkas</button></div></div></div>
+        <div className="planner-calendar-heading"><div><h2>{dateLabel(week)} – {dateLabel(addDays(week, 6))}</h2><p>Geser kartu staff untuk memasukan ke dalam schedule. Rincian staff ada di section sebelah kanan.</p></div><div className="planner-view-controls"><span>{shown.length} shift</span><div role="group" aria-label="Tampilan kartu"><button type="button" aria-pressed={wideCards} onClick={() => setWideCards(true)}>Lebar</button><button type="button" aria-pressed={!wideCards} onClick={() => setWideCards(false)}>Ringkas</button></div></div></div>
         <div className="planner-calendar-scroll" ref={scroller} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={() => { gesture.current = null; previewRef.current = null; setPreview(null); }} onLostPointerCapture={() => { gesture.current = null; previewRef.current = null; setPreview(null); }}>
           <div className="planner-calendar" style={calendarStyle}>
             <div className="planner-day-headers"><span className="planner-axis-title">Jam</span>{DAY_NAMES.map((day, index) => <div className={addDays(week, index) === today ? "is-today" : ""} key={day}><strong>{day}</strong><span>{dateLabel(addDays(week, index))}</span></div>)}</div>
@@ -267,10 +270,10 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
               }}>
                 {pieces.filter((piece) => piece.day === day).map((piece) => {
                   const shift = piece.shift;
-                  const paint = schedulePaint(piece.start, piece.end, shift.session_code);
+                  const paint = shiftSessionColor(shift, zone, data.sessions);
                   const locked = shift.locked || !shift.editable;
                   const invalid = !!preview && preview.id === shift.id && !!validPlacement(preview, draft, busy, week, zone);
-                  return <div role="button" tabIndex={0} aria-label={`${shift.full_name}, ${FULL_DAYS[day]}, ${shiftCaption(shift)}, ${timeLabel(shift.starts_at, zone)} sampai ${timeLabel(shift.ends_at, zone)}${locked ? ", terkunci" : ""}`} aria-pressed={selected === shift.id} key={`${shift.id}-${day}`} className={`planner-shift ${selected === shift.id ? "is-selected" : ""} ${locked ? "is-locked" : ""} ${invalid ? "is-invalid" : ""} ${!shift.persisted ? "is-new" : ""}`} style={{ top: piece.start * PIXELS_PER_MINUTE + 1, height: Math.max(19, (piece.end - piece.start) * PIXELS_PER_MINUTE - 2), left: `calc(${piece.lane / piece.lanes * 100}% + 3px)`, width: `calc(${100 / piece.lanes}% - 6px)`, "--person-color": paint.edge, "--shift-fill": paint.fill } as CSSProperties} title={`${shift.full_name}\n${shiftCaption(shift)}\n${localTime(shift.starts_at, zone)} – ${localTime(shift.ends_at, zone)}\n${locked ? "Terkunci" : "Drag untuk pindah, atau pilih untuk mengedit"}`} onPointerDown={(e) => pointerStart(e, shift, day, "move")} onClick={() => setSelected(shift.id)} onKeyDown={(e) => {
+                  return <div role="button" tabIndex={0} aria-label={`${shift.full_name}, ${FULL_DAYS[day]}, ${shiftCaption(shift)}, ${timeLabel(shift.starts_at, zone)} sampai ${timeLabel(shift.ends_at, zone)}${locked ? ", terkunci" : ""}`} aria-pressed={selected === shift.id} key={`${shift.id}-${day}`} className={`planner-shift ${selected === shift.id ? "is-selected" : ""} ${locked ? "is-locked" : ""} ${invalid ? "is-invalid" : ""} ${!shift.persisted ? "is-new" : ""}`} style={{ top: piece.start * PIXELS_PER_MINUTE + 1, height: Math.max(19, (piece.end - piece.start) * PIXELS_PER_MINUTE - 2), left: `calc(${piece.lane / piece.lanes * 100}% + 3px)`, width: `calc(${100 / piece.lanes}% - 6px)`, "--person-color": paint.color, "--shift-fill": paint.color, "--shift-ink": paint.ink } as CSSProperties} title={`${shift.full_name}\n${shiftCaption(shift)}\n${localTime(shift.starts_at, zone)} – ${localTime(shift.ends_at, zone)}\n${locked ? "Terkunci" : "Drag untuk pindah, atau pilih untuk mengedit"}`} onPointerDown={(e) => pointerStart(e, shift, day, "move")} onClick={() => setSelected(shift.id)} onKeyDown={(e) => {
                     if (e.target !== e.currentTarget) return;
                     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(shift.id); }
                     if (locked || saving) return;
@@ -287,25 +290,26 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
             </div>
           </div>
         </div>
-        <p className="planner-calendar-note">Geser horizontal untuk hari lain, atau pilih Ringkas untuk melihat seluruh minggu. Jam terjadwal termasuk istirahat. Kartu terkunci memiliki catatan absensi atau berada di luar cakupan edit. Pilih kartu untuk mengatur jam dengan form; tombol panah juga dapat memindahkan kartu.</p>
+        <ScheduleSessionLegend sessions={data.sessions || []} />
       </section>
       <aside className="planner-summary planner-sidebar" aria-label="Ringkasan dan staff terpilih">
         <section className="planner-store-summary" aria-labelledby="store-summary-title">
           <div className="planner-section-heading"><h2 id="store-summary-title">Ringkasan store</h2></div>
           <div className="planner-compact-stats"><div><strong>{hoursLabel(totalMinutes)}</strong><span>Jam</span></div><div><strong>{shown.length}</strong><span>Shift</span></div><div><strong>{new Set(shown.map(p => p.staff_id)).size}</strong><span>Staff</span></div></div>
-          <details className="planner-day-details"><summary>Per hari</summary><div className="planner-daily-summary">{DAY_NAMES.map((name, day) => { const minutes = pieces.filter(p => p.day === day).reduce((n, p) => n + p.end - p.start, 0); const max = Math.max(1, ...DAY_NAMES.map((_, d) => pieces.filter(p => p.day === d).reduce((n, p) => n + p.end - p.start, 0))); return <div key={name}><div className="planner-day-hours"><span>{name}</span><div className="planner-daily-bar"><span style={{ width: `${minutes / max * 100}%` }} /></div><strong>{hoursLabel(minutes)}j</strong></div><div className="planner-day-coverage">{report.coverage.filter(c => c.date === addDays(week, day)).map(c => <span key={c.session} className={c.count < c.target || (c.target > 0 && !c.men) ? "needs-review" : ""} title={`${c.session}: ${c.count}/${c.target} staff · ${c.men} pria`}>{c.session} {c.count}/{c.target} · ♂{c.men}</span>)}</div></div>; })}</div></details>
+          <details className="planner-day-details"><summary>Per hari</summary><div className="planner-daily-summary">{DAY_NAMES.map((name, day) => { const minutes = pieces.filter(p => p.day === day).reduce((n, p) => n + p.end - p.start, 0); const max = Math.max(1, ...DAY_NAMES.map((_, d) => pieces.filter(p => p.day === d).reduce((n, p) => n + p.end - p.start, 0))); return <div key={name}><div className="planner-day-hours"><span>{name}</span><div className="planner-daily-bar"><span style={{ width: `${minutes / max * 100}%` }} /></div><strong>{hoursLabel(minutes)}j</strong></div><div className="planner-day-coverage">{report.coverage.filter(c => c.date === addDays(week, day)).map(c => <span key={c.session} className={c.count < c.target || (c.men < c.menTarget) ? "needs-review" : ""} title={`${c.session}: ${c.count}/${c.target} staff · ${c.men}/${c.menTarget} pria`}>{c.session} {c.count}/{c.target} · ♂{c.men}/{c.menTarget}</span>)}</div></div>; })}</div></details>
           {!!visibleIssues.length && <details className="planner-issues"><summary>{visibleIssues.length} perlu ditinjau</summary><ul>{visibleIssues.map((issue, i) => <li className={issue.level === "error" ? "is-error" : ""} key={i}>{issue.message}</li>)}</ul></details>}
-          <button type="button" className="planner-random-button" disabled={saving || !schedulingStaff.length} onClick={() => { setGenerationSelection(schedulingStaff.map(s => s.id)); setRandomOpen(true); }}><PlannerIcon name="shuffle" />Buat sisa jadwal</button>
+          <button type="button" className="planner-random-button" disabled={saving || !data.staff.some(s => s.active)} onClick={() => { setGenerationRegion(allRegion); setGenerationSelection(schedulingStaff.map(s => s.id)); setRandomOpen(true); }}><PlannerIcon name="shuffle" />Buat sisa jadwal</button>
         </section>
         <div className="planner-staff-summary">{selectedShift ? <ShiftEditor roles={data.roles || []} sessions={data.sessions || []} leaves={data.leave || []} shift={selectedShift} zone={zone} onSave={saveCandidate} onRemove={() => { changeDraft(draft.filter(p => p.id !== selectedShift.id)); setSelected(null); }} /> : <section className="planner-selection"><p className="planner-kicker">Staff terpilih</p><p className="planner-muted">Pilih kartu pada jadwal.</p></section>}</div>
       </aside>
     </div>}
-    {ready && !loading && <div className="planner-session-legend" aria-label="Warna sesi">{(data.sessions || []).map(s => <span key={s.code}><i style={{ background: SESSION_COLORS[s.code]?.color }} />{s.code} {s.starts_at}–{s.ends_at}{s.ends_at <= s.starts_at ? " (+1)" : ""}</span>)}<small>Jam khusus memakai warna berdasarkan jam.</small></div>}
+
     {settingsOpen && ready && <ScheduleSettingsEditor store={data.store} week={week} scheduleVersion={data.version} settings={{ roles: data.roles || [], sessions: data.sessions || [], settings_version: data.settings_version || "" }} onClose={() => setSettingsOpen(false)} onSaved={settingsSaved} />}
     {randomOpen && ready && !loading && <Modal title="Buat sisa jadwal" description={`${data.store.name} · ${dateLabel(week)}–${dateLabel(addDays(week, 6))}`} className="planner-fill-modal" onClose={() => { if (!generating) setRandomOpen(false); }}>
       <div className="planner-generation-options">
-        <div className="planner-generation-selection-heading"><span>{chosenStaff.length} dari {schedulingStaff.length} staff dipilih</span><div><button className="ops-secondary" type="button" disabled={generating || chosenStaff.length === schedulingStaff.length} onClick={() => setGenerationSelection(schedulingStaff.map(s => s.id))}>Pilih semua</button><button className="ops-secondary" type="button" disabled={generating || !generationSelection.length} onClick={() => setGenerationSelection([])}>Kosongkan</button></div></div>
-        <StaffMultiSelect label="Staff yang dijadwalkan" staff={schedulingStaff} value={generationSelection} onChange={setGenerationSelection} disabled={generating} maxChips={3} required />
+        <label className="planner-checkbox planner-region-toggle"><input type="checkbox" checked={generationRegion} disabled={generating} onChange={e => { setGenerationRegion(e.target.checked); setGenerationSelection(schedulingRoster(data.staff, storeId, e.target.checked).map(s => s.id)); }} />Staff dari seluruh region</label>
+        <div className="planner-generation-selection-heading"><span>{chosenStaff.length} dari {generationRoster.length} staff dipilih</span><div><button className="ops-secondary" type="button" disabled={generating || chosenStaff.length === generationRoster.length} onClick={() => setGenerationSelection(generationRoster.map(s => s.id))}>Pilih semua</button><button className="ops-secondary" type="button" disabled={generating || !generationSelection.length} onClick={() => setGenerationSelection([])}>Kosongkan</button></div></div>
+        <StaffMultiSelect label="Staff yang dijadwalkan" staff={generationRoster} value={generationSelection} onChange={setGenerationSelection} disabled={generating} maxChips={3} required />
         <p className="planner-muted">Hanya mengisi jadwal staff terpilih. Semua shift yang sudah ada tetap dipertahankan.</p>
         <p className="planner-muted">Izin/sakit disetujui dilewati. Pengajuan menunggu ditandai untuk ditinjau.</p>
       </div>
