@@ -5,6 +5,7 @@ import { businessClock, businessHourIndex, withinBusinessTime, dateRange, report
 import { salesBenchmarks } from "./benchmarks";
 import { loadHours, loadOrders, loadLines, type ReportOrder as Order, type ReportLine as Line } from "./sales-data";
 import type { DashboardMode, DashboardReport, DashboardTotals } from "./types";
+import { netSales } from "./pricing";
 
 // Historical curves do not need the live feed's three-second refresh rate.
 const historicalHours = unstable_cache(async (storeId: string, end: string) => {
@@ -16,15 +17,15 @@ const historicalHours = unstable_cache(async (storeId: string, end: string) => {
     else hours.set(key, { ...row, itemCode: "", itemName: "", category: "" });
   }
   return [...hours.values()];
-}, ["business-day-sales-v1"], { revalidate: 300 });
+}, ["business-day-net-sales-v2"], { revalidate: 300 });
 
 function totals(orders: Order[], lines: Line[]): DashboardTotals | null {
   if (!orders.length) return null;
   return lines.reduce<DashboardTotals>((total, line) => ({
     transactions: total.transactions,
-    revenue: total.revenue + Number(line.gross_sales),
+    revenue: total.revenue,
     units: total.units + Math.max(0, Number(line.quantity) - Number(line.returned_quantity)),
-  }), { transactions: orders.length, revenue: 0, units: 0 });
+  }), { transactions: orders.length, revenue: orders.reduce((sum, order) => sum + netSales(Number(order.subtotal), Number(order.grand_total), order.discount_amount == null ? null : Number(order.discount_amount)), 0), units: 0 });
 }
 
 export async function getDashboardReport(store: Store, mode: DashboardMode, date: string): Promise<DashboardReport> {

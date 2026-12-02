@@ -12,9 +12,23 @@ const store: Store = { id: "palu", name: "Palu", timeZone: "Asia/Makassar", utcO
 afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); });
 
 describe("live seven-day KPI comparisons", () => {
+  it("excludes employee discounts from baseline revenue while retaining meals and receipts", async () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-02T12:00:00+08:00"));
+    vi.mocked(loadHours).mockResolvedValue([]);
+    vi.mocked(loadOrders).mockResolvedValue([
+      {transaction_code:"paid",business_date:"2026-12-01",business_hour:10,occurred_at:"2026-12-01T10:00:00+08:00",subtotal:100000,grand_total:110000,discount_amount:0},
+      {transaction_code:"meal",business_date:"2026-12-01",business_hour:11,occurred_at:"2026-12-01T11:00:00+08:00",subtotal:200000,grand_total:0,discount_amount:200000},
+    ]);
+    vi.mocked(loadLines).mockResolvedValue([
+      {transaction_code:"paid",quantity:1,returned_quantity:0,gross_sales:100000},
+      {transaction_code:"meal",quantity:2,returned_quantity:0,gross_sales:200000},
+    ]);
+    const report=await getDashboardReport(store,"live","2026-12-02");
+    expect(report.comparison).toEqual({revenue:100000/7,units:3/7,transactions:2/7});
+  });
   it("uses each day's same elapsed business time and a weighted AOV, including the after-midnight tail", async () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-11-02T16:30:00Z")); // 00:30 on Nov 3, still Nov 2's business day.
-    const order = (code: string, date: string, time: string): ReportOrder => ({ transaction_code: code, business_date: date, business_hour: Number(time.slice(11,13)), occurred_at: time });
+    const order = (code: string, date: string, time: string): ReportOrder => ({ transaction_code: code, business_date: date, business_hour: Number(time.slice(11,13)), occurred_at: time, subtotal: 700 * (code.charCodeAt(0) - 64), grand_total: 700 * (code.charCodeAt(0) - 64), discount_amount: 0 });
     const orders = [order("A", "2026-10-26", "2026-10-26T10:00:00+08:00"), order("B", "2026-11-01", "2026-11-02T00:00:00+08:00"), order("C", "2026-11-01", "2026-11-02T00:30:00+08:00"), order("D", "2026-11-01", "2026-11-02T00:31:00+08:00")];
     vi.mocked(loadHours).mockResolvedValue([]); vi.mocked(loadOrders).mockResolvedValue(orders);
     vi.mocked(loadLines).mockImplementation(async (_store, selected) => selected.map((order) => {

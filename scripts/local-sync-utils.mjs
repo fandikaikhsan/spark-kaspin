@@ -1,18 +1,24 @@
-export const TRANSACTION_COLUMNS = "store_id,transaction_code,receipt_number,business_date,business_hour,occurred_at,subtotal,grand_total,payment_type,synced_at";
+export const TRANSACTION_COLUMNS = "store_id,transaction_code,receipt_number,business_date,business_hour,occurred_at,subtotal,grand_total,payment_type,synced_at,discount_amount,discount_name,tax_amount";
+// A rolling deploy can mirror an older hosted schema without discount columns.
+const sourceTransactionColumns = TRANSACTION_COLUMNS.split(",").map(column =>
+  ["discount_amount", "tax_amount"].includes(column) ? `(to_jsonb(t)->>'${column}')::numeric as ${column}`
+    : column === "discount_name" ? `(to_jsonb(t)->>'discount_name') as discount_name` : `t.${column}`).join(",");
 export const ITEM_COLUMNS = "store_id,transaction_code,line_number,item_code,item_name,category,quantity,returned_quantity,gross_sales";
 const STORE_COLUMNS = "id,name,time_zone,utc_offset,is_default,active,created_at,updated_at";
 const AUDIT_COLUMNS = "store_id,business_date,completed_at,transaction_count,item_count,started_at";
 export function parseSyncOptions(args) {
   let watch = false;
   let interval = 30;
+  let discounts = false;
   for (let index = 0; index < args.length; index++) {
     if (args[index] === "--watch") watch = true;
+    else if (args[index] === "--discounts") discounts = true;
     else if (args[index] === "--interval") {
       interval = Number(args[++index]);
       if (!Number.isInteger(interval) || interval < 10 || interval > 3600) throw new Error("--interval must be 10–3600 seconds");
-    } else throw new Error(`Unknown option: ${args[index]}. Use --watch and optionally --interval 30.`);
+    } else throw new Error(`Unknown option: ${args[index]}. Use --watch, --discounts, and optionally --interval 30.`);
   }
-  return { watch, interval };
+  return { watch, interval, ...(discounts ? { discounts: true } : {}) };
 }
 function changedFilter(cursor, alias = "t") {
   if (!cursor) return "true";
@@ -33,7 +39,7 @@ SET LOCAL TIME ZONE 'UTC';
 SET LOCAL statement_timeout = '120s';
 ${copyBlock("mirror_meta", "snapshot_at", "SELECT transaction_timestamp()")}
 ${copyBlock("mirror_stores", STORE_COLUMNS, `SELECT ${STORE_COLUMNS} FROM public.stores ORDER BY id`)}
-${copyBlock("mirror_transactions", TRANSACTION_COLUMNS, `SELECT ${TRANSACTION_COLUMNS} FROM public.pos_transactions t WHERE ${changed} ORDER BY store_id,transaction_code`)}
+${copyBlock("mirror_transactions", TRANSACTION_COLUMNS, `SELECT ${sourceTransactionColumns} FROM public.pos_transactions t WHERE ${changed} ORDER BY store_id,transaction_code`)}
 ${copyBlock("mirror_items", ITEM_COLUMNS, `SELECT ${ITEM_COLUMNS.split(",").map((column) => `i.${column}`).join(",")} FROM public.pos_transaction_items i WHERE EXISTS (SELECT 1 FROM public.pos_transactions t WHERE t.store_id=i.store_id AND t.transaction_code=i.transaction_code AND ${changed}) ORDER BY i.store_id,i.transaction_code,i.line_number`)}
 ${copyBlock("mirror_audits", AUDIT_COLUMNS, `SELECT DISTINCT ON (store_id,business_date) ${AUDIT_COLUMNS} FROM public.sync_runs WHERE status='success' AND completed_at IS NOT NULL ORDER BY store_id,business_date,completed_at DESC,id DESC`)}
 COMMIT;\n`;
@@ -48,6 +54,12 @@ CREATE TEMP TABLE mirror_audits (store_id uuid,business_date date,completed_at t
 export function applySnapshotSql(full) {
   return `
 -- Existing branch settings and default-store selection remain local.
+-- Retain privately backfilled local pricing while production still has an old
+-- worker/schema. Only retain it if the source receipt amounts are unchanged.
+UPDATE mirror_transactions t SET discount_amount=coalesce(t.discount_amount,p.discount_amount),
+  discount_name=coalesce(t.discount_name,p.discount_name),tax_amount=coalesce(t.tax_amount,p.tax_amount)
+FROM public.pos_transactions p WHERE p.store_id=t.store_id AND p.transaction_code=t.transaction_code
+  AND p.subtotal=t.subtotal AND p.grand_total=t.grand_total;
 INSERT INTO public.stores (${STORE_COLUMNS})
 SELECT id,name,time_zone,utc_offset,false,active,created_at,updated_at FROM mirror_stores
 ON CONFLICT (id) DO NOTHING;
@@ -56,7 +68,8 @@ INSERT INTO public.pos_transactions (${TRANSACTION_COLUMNS}) SELECT ${TRANSACTIO
 ON CONFLICT (store_id,transaction_code) DO UPDATE SET
 receipt_number=excluded.receipt_number,business_date=excluded.business_date,business_hour=excluded.business_hour,
 occurred_at=excluded.occurred_at,subtotal=excluded.subtotal,grand_total=excluded.grand_total,
-payment_type=excluded.payment_type,synced_at=excluded.synced_at;
+payment_type=excluded.payment_type,synced_at=excluded.synced_at,
+discount_amount=excluded.discount_amount,discount_name=excluded.discount_name,tax_amount=excluded.tax_amount;
 INSERT INTO public.pos_transaction_items (${ITEM_COLUMNS}) SELECT ${ITEM_COLUMNS} FROM mirror_items;
 -- Only mirror-created audit summaries are replaced. Use the source completion time,
 -- so a stalled production worker never appears fresh just because mirroring is running.

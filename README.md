@@ -185,6 +185,22 @@ After redeploying Vercel, open `/login` and sign in with `SETTINGS_ADMIN_USERNAM
 
 The refresh token is required when a store is created. An expired access token cannot be renewed from the access token alone. After a successful refresh, Lambda replaces both stored tokens with the rotated values returned by the POS API.
 
+## Receipt discounts and net sales (2 December update)
+
+Dashboard sales, AOV, product mix, history comparisons, and Peak curves now use **net item sales after receipt discount and before tax**. Receipt totals remain the POS payable `grand_total`. A 100% discount contributes zero sales while retaining its items and transaction count. The dashboard labels this measure **Net sales**.
+
+`20261202_pos_discounts.sql` adds `discount_amount`, `discount_name`, and `tax_amount` to `pos_transactions` and the service-role-only `pos_hourly_item_net_sales` view. The view allocates each receipt's net subtotal proportionally across its item subtotals, preserving original item amounts/quantities. Existing `pos_hourly_item_sales` remains the original gross view. Receipt cards and transaction history highlight discounts and show their amounts; cards also show the POS discount name and tax breakdown when available.
+
+Apply the migration **before** deploying the updated AWS worker/Telegram sync code, since both use the shared POS normalizer. The normalizer now preserves `diskon`, `nama_diskon`, and `pajak` from Kasirpintar. This local development change does not deploy either Lambda or alter production schema.
+
+For local Supabase, run `npm.cmd run local:migrate`. `npm.cmd run local:discounts` reads already-imported store/dates from Kasirpintar with current credentials read from production and enriches matching local receipts only. It never refreshes/rotates credentials or writes to production. Missing/changed receipt amounts are not blindly overwritten. A re-sync is needed before retrying mismatched receipts.
+
+The mirror tolerates an older production schema and preserves locally backfilled pricing when source subtotal/total are unchanged. For local development before the upstream migration/worker deployment, run `npm.cmd run local:sync -- --watch --discounts`. This explicit opt-in enriches missing local pricing via read-only POS requests after each mirror cycle, using current production tokens without refreshing or rotating them. Ordinary mirror mode still does not call the POS. If enrichment fails, sales remain available and the next cycle retries. This adds API reads only for store/dates whose local receipts lack metadata.
+
+Until enrichment completes, partial discounts with tax cannot be reconstructed exactly from subtotal/total alone. The legacy fallback uses the lower of subtotal/payable total, so zero-total receipts are not counted as paid sales; positive partial-discount amounts remain provisional until source metadata arrives. Blank discount metadata does not mean confirmed zero discount. Hosted ingestion requires the migration and updated worker; local enrichment does not deploy that change.
+
+`tests/pos-discounts-database.sql` provides rollback-only local allocation and access checks. After deployment, re-fetch historical POS dates if discount metadata is required on the hosted database; changing ingestion only enriches subsequently fetched dates.
+
 ## Legacy menu-engineering prototype
 
 The current catalog uses `/items`, `/bases`, and `/products`, described below. `/menu-engineering` redirects to Products. The following describes the preserved earlier prototype (`20261013_menu_engineering.sql`); its store-scoped tables and APIs are retained for existing data, while new entries use the shared catalog.

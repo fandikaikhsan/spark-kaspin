@@ -9,6 +9,9 @@ export type TransactionRow = {
   occurred_at: string;
   subtotal: number;
   grand_total: number;
+  discount_amount: number | null;
+  discount_name: string | null;
+  tax_amount: number | null;
   payment_type: string;
 };
 
@@ -50,6 +53,9 @@ export function normalizeTransactions(
       occurred_at: `${businessDate}T${hour}:${minute}:${second}${utcOffset}`,
       subtotal: Number(transaction.sub_total || 0),
       grand_total: Number(transaction.grand_total || 0),
+      discount_amount: transaction.diskon == null ? null : Number(transaction.diskon),
+      discount_name: transaction.nama_diskon?.trim() || null,
+      tax_amount: transaction.pajak == null ? null : Number(transaction.pajak),
       payment_type: transaction.tipe_pembayaran || "unknown",
     });
 

@@ -17,6 +17,7 @@
     "local:clone": "node scripts/local-supabase.mjs clone",
     "local:migrate": "node scripts/local-supabase.mjs migrate",
     "local:sync": "node scripts/local-sync.mjs",
+    "local:discounts": "node scripts/local-pos-discounts.mjs",
     "aws:build": "sam build",
     "aws:validate": "sam validate --lint"
   },

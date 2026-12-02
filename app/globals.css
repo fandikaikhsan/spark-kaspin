@@ -210,6 +210,17 @@ input[type="date"] {
 .receipt-total span { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; }
 .receipt-total strong { font-size: 1rem; }
 .receipt-payment { margin: 7px 0 0; text-align: right; text-transform: uppercase; }
+.receipt-discounted { border-top: 3px solid var(--orange-dark); }
+.discount-badge { display: inline-block; width: fit-content; margin-top: 9px; padding: 4px 7px; border-radius: 4px; background: #f9e8dc; color: #8f371b; font-size: .66rem; font-weight: 650; line-height: 1.4; }
+.receipt-breakdown { display: grid; gap: 9px; margin-bottom: 15px; font-size: .72rem; }
+.receipt-breakdown > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.receipt-breakdown strong { white-space: nowrap; }
+.receipt-breakdown .receipt-discount { padding: 9px; border-radius: 5px; background: #f9e8dc; color: #8f371b; }
+.receipt-discount small { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.transaction-discounted { background: #fcf4ed; }
+.transaction-table .discount-badge { display: block; }
+.transaction-table .transaction-discount-amount { color: #8f371b; }
+.transaction-discount-amount span { display: block; margin-top: 3px; white-space: normal; }
 .receipt-empty { border: 1px dashed var(--line); border-radius: 12px; }
 
 @keyframes receipt-arrive {

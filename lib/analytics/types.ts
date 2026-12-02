@@ -32,6 +32,9 @@ export type TransactionReceipt = {
   occurredAt: string;
   subtotal: number;
   grandTotal: number;
+  discountAmount?: number | null;
+  discountName?: string | null;
+  taxAmount?: number | null;
   paymentType: string;
   items: TransactionItem[];
 };

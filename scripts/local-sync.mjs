@@ -6,6 +6,7 @@ import path from "node:path";
 import { assertLocalDatabase, backups, docker, execDatabase, redact, run } from "./local-supabase.mjs";
 import { productionEnvironment } from "./local-supabase-utils.mjs";
 import { applySnapshotSql, parseSyncOptions, sourceSnapshotSql, stagingSql } from "./local-sync-utils.mjs";
+import { backfillDiscounts } from "./local-pos-discounts.mjs";
 
 const directory = path.join(backups, "live-transactions");
 const lockPath = path.join(directory, "sync.lock");
@@ -77,6 +78,10 @@ async function main() {
       try {
         const summary = await mirror(sourceEnv, cursor, full);
         if (summary) { cursor = summary.sourceTime; if (full) lastFull = Date.now(); }
+        if (summary && options.discounts && !stopped) {
+          try { await backfillDiscounts(); }
+          catch (error) { console.error(`Sales mirrored; discount enrichment will retry: ${redact(error.message)}`); }
+        }
       } catch (error) {
         if (!options.watch) throw error;
         console.error(`Sync failed; keeping the last successful data and retrying: ${redact(error.message)}`);

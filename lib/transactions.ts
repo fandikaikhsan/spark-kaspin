@@ -14,6 +14,9 @@ type TransactionRow = {
   occurred_at: string;
   subtotal: number;
   grand_total: number;
+  discount_amount: number | null;
+  discount_name: string | null;
+  tax_amount: number | null;
   payment_type: string;
 };
 
@@ -78,7 +81,7 @@ export async function getTransactionsPage(
   const { data, error, count } = await getSupabaseAdmin()
     .from("pos_transactions")
     .select(
-      "transaction_code,receipt_number,business_date,occurred_at,subtotal,grand_total,payment_type",
+      "transaction_code,receipt_number,business_date,occurred_at,subtotal,grand_total,discount_amount,discount_name,tax_amount,payment_type",
       { count: "exact" },
     )
     .eq("store_id", store.id)
@@ -100,6 +103,9 @@ export async function getTransactionsPage(
     occurredAt: row.occurred_at,
     subtotal: Number(row.subtotal),
     grandTotal: Number(row.grand_total),
+    discountAmount: row.discount_amount == null ? null : Number(row.discount_amount),
+    discountName: row.discount_name,
+    taxAmount: row.tax_amount == null ? null : Number(row.tax_amount),
     paymentType: row.payment_type,
     items: itemsByTransaction.get(row.transaction_code) || [],
   }));

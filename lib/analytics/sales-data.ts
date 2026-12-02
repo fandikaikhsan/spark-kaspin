@@ -3,7 +3,7 @@ import type { Store } from "@/lib/stores";
 import { addDays, businessWindow, reportingDate } from "./dashboard";
 import type { DatedHourlyItemSale } from "./types";
 
-export type ReportOrder = { transaction_code: string; business_date: string; business_hour: number; occurred_at: string };
+export type ReportOrder = { transaction_code: string; business_date: string; business_hour: number; occurred_at: string; subtotal: number; grand_total: number; discount_amount: number | null };
 export type ReportLine = { transaction_code: string; quantity: number; returned_quantity: number; gross_sales: number };
 
 export async function loadOrders(store: Store, start: string, end: string): Promise<ReportOrder[]> {
@@ -11,7 +11,7 @@ export async function loadOrders(store: Store, start: string, end: string): Prom
   const rows: ReportOrder[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await getSupabaseAdmin().from("pos_transactions")
-      .select("transaction_code,business_date,business_hour,occurred_at").eq("store_id", store.id)
+      .select("transaction_code,business_date,business_hour,occurred_at,subtotal,grand_total,discount_amount").eq("store_id", store.id)
       .gte("occurred_at", window.from).lt("occurred_at", window.until)
       .order("transaction_code").range(from, from + 999);
     if (error) throw new Error(`Could not load report transactions: ${error.message}`);
@@ -39,7 +39,7 @@ export async function loadLines(store: Store, orders: ReportOrder[]): Promise<Re
 export async function loadHours(storeId: string, start: string | null, end: string): Promise<DatedHourlyItemSale[]> {
   const rows: DatedHourlyItemSale[] = [];
   for (let from = 0; ; from += 1000) {
-    let query = getSupabaseAdmin().from("pos_hourly_item_sales")
+    let query = getSupabaseAdmin().from("pos_hourly_item_net_sales")
       .select("business_date,business_hour,item_code,item_name,category,quantity,revenue")
       .eq("store_id", storeId).lte("business_date", addDays(end, 1));
     if (start) query = query.gte("business_date", start);

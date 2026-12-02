@@ -6,6 +6,7 @@ import { addDays, BUSINESS_HOURS } from "@/lib/analytics/dashboard";
 import type { ProductSales } from "@/lib/analytics/dashboard";
 import { ChartTooltip } from "./chart-tooltip";
 import styles from "./dashboard.module.css";
+import { receiptDiscount } from "@/lib/analytics/pricing";
 
 export const number = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 const currency = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
@@ -87,7 +88,7 @@ export function SalesChart({ values, labels, amount = true, lineAverage, peakVal
       {lineAverage?.[hovering] != null && <div className={styles.tooltipRow}><span><i style={{ background: "#4b92df" }} />{averageLabel === "Previous 7 days avg." ? "7-day avg." : averageLabel}</span><strong>{formatValue(lineAverage[hovering]!)}</strong></div>}
       {peakValues?.[hovering] != null && <><div className={styles.tooltipRow}><span><i style={{ background: "#dba520" }} />Peak</span><strong>{formatValue(peakValues[hovering]!)}</strong></div>{sourceCalendarDate && <small>Peak recorded: {dateLabel(sourceCalendarDate, { day: "numeric", month: "short", year: "numeric" })}</small>}</>}
     </ChartTooltip>}
-    <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" tabIndex={0} aria-describedby={hovering !== null ? tooltipId : undefined} aria-label={`${amount ? "Gross sales" : quantityLabel} by ${labels[0]?.includes(":") ? "hour" : "day"}. Hover or use arrow keys for details${partialIndex !== undefined ? "; current interval is partial" : ""}`}
+    <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" tabIndex={0} aria-describedby={hovering !== null ? tooltipId : undefined} aria-label={`${amount ? "Net sales" : quantityLabel} by ${labels[0]?.includes(":") ? "hour" : "day"}. Hover or use arrow keys for details${partialIndex !== undefined ? "; current interval is partial" : ""}`}
       onPointerMove={(event) => { const rect = event.currentTarget.getBoundingClientRect(); const point = (event.clientX - rect.left) * width / rect.width; setHover(point >= left && point <= width - right ? Math.min(values.length - 1, Math.floor((point - left) / pw * values.length)) : null); }}
       onPointerLeave={(event) => { if (event.pointerType !== "touch") setHover(null); }} onFocus={() => setHover(0)} onBlur={() => setHover(null)}
       onKeyDown={(event) => { if (event.key === "Escape") setHover(null); else if (event.key === "ArrowRight" || event.key === "ArrowLeft") { event.preventDefault(); setHover((previous) => Math.max(0, Math.min(values.length - 1, (previous ?? 0) + (event.key === "ArrowRight" ? 1 : -1)))); } }}>
@@ -126,13 +127,13 @@ export function ProductMix({ products }: { products: ProductSales[] }) {
   });
   const selected = active !== null ? segments[active] : null;
   const description = (index: number) => `${slices[index].name}: ${money(slices[index].revenue)}, ${number.format(slices[index].revenue / total * 100)}% of sales, ${number.format(slices[index].units)} units`;
-  return <section className={`${styles.panel} ${styles.mix}`} aria-labelledby="mix-title"><div><h2 id="mix-title">Product sales mix</h2><p className={styles.caption}>{products.some((product) => product.revenue < 0) ? "Share of positive item sales" : "Top 4 products + other · gross sales"}</p></div>
+  return <section className={`${styles.panel} ${styles.mix}`} aria-labelledby="mix-title"><div><h2 id="mix-title">Product sales mix</h2><p className={styles.caption}>{products.some((product) => product.revenue < 0) ? "Share of positive item sales" : "Top 4 products + other · net sales"}</p></div>
     {total > 0 ? <><div className={styles.pieContainer} onPointerLeave={(event) => { if (event.pointerType !== "touch") setActive(null); }}>
       <svg ref={pie} className={styles.pie} viewBox="0 0 100 100" role="group" aria-label="Product sales mix. Hover, tap or focus a slice for details.">
         {segments.map((slice, index) => <path key={`${index}-${slice.name}`} d={slice.path} fill={palette[index]} stroke={active === index ? "#30363b" : "white"} strokeWidth={active === index ? 1 : .4} role="button" tabIndex={0} aria-label={description(index)} aria-describedby={active === index ? tooltipId : undefined}
           onPointerEnter={() => setActive(index)} onFocus={() => setActive(index)} onBlur={() => setActive(null)} onClick={() => setActive(index)} onKeyDown={(event) => { if (event.key === "Escape") setActive(null); else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setActive(index); } }} />)}
       </svg>
-      {selected && <ChartTooltip id={tooltipId} anchor={pie} outside point={{ x: .5 + .48 * Math.sin(selected.middle), y: .5 - .48 * Math.cos(selected.middle) }}><b>{selected.name}</b><div className={styles.tooltipRow}><span>Gross sales</span><strong>{money(selected.revenue)}</strong></div><small>{number.format(selected.revenue / total * 100)}% of sales / {number.format(selected.units)} units sold</small>{active === 4 && <small>{positive.length - 4} other products combined</small>}</ChartTooltip>}
+      {selected && <ChartTooltip id={tooltipId} anchor={pie} outside point={{ x: .5 + .48 * Math.sin(selected.middle), y: .5 - .48 * Math.cos(selected.middle) }}><b>{selected.name}</b><div className={styles.tooltipRow}><span>Net sales</span><strong>{money(selected.revenue)}</strong></div><small>{number.format(selected.revenue / total * 100)}% of sales / {number.format(selected.units)} units sold</small>{active === 4 && <small>{positive.length - 4} other products combined</small>}</ChartTooltip>}
     </div>
       <div className={styles.mixLegend}>{slices.map((slice, index) => <button type="button" className={styles.mixRow} key={`${index}-${slice.name}`} aria-label={description(index)} aria-describedby={active === index ? tooltipId : undefined} onPointerEnter={() => setActive(index)} onPointerLeave={(event) => { if (event.pointerType !== "touch") setActive(null); }} onFocus={() => setActive(index)} onBlur={() => setActive(null)} onClick={() => setActive(index)} onKeyDown={(event) => { if (event.key === "Escape") setActive(null); }}><i style={{ background: palette[index] }} aria-hidden="true" /><span>{slice.name}<small>{money(slice.revenue)}</small></span><b>{number.format(slice.revenue / total * 100)}%</b></button>)}</div>
     </> : <div className={styles.empty}>No product sales in this period.</div>}
@@ -140,9 +141,12 @@ export function ProductMix({ products }: { products: ProductSales[] }) {
 }
 
 export function ReceiptCard({ transaction, timeZone, isNew }: { transaction: TransactionReceipt; timeZone: string; isNew: boolean }) {
-  return <article className={`receipt-card ${isNew ? "is-new" : ""}`}><div className="receipt-pin" aria-hidden="true" />{isNew && <span className="new-receipt-label">New order</span>}
+  const discount = receiptDiscount(transaction.subtotal, transaction.grandTotal, transaction.discountAmount);
+  const percent = transaction.subtotal > 0 ? discount / transaction.subtotal * 100 : 0;
+  return <article className={`receipt-card ${discount > 0 ? "receipt-discounted" : ""} ${isNew ? "is-new" : ""}`}><div className="receipt-pin" aria-hidden="true" />{isNew && <span className="new-receipt-label">New order</span>}
     <div className="receipt-heading"><div><span>Receipt</span><strong>#{transaction.receiptNumber}</strong></div><time dateTime={transaction.occurredAt}>{new Intl.DateTimeFormat("en-GB", { timeZone, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(transaction.occurredAt))}</time></div>
+    {discount > 0 && <span className="discount-badge">{percent >= 99.995 ? "100% discount" : "Discount applied"}</span>}
     <div className="receipt-rule" /><ul className="receipt-items">{transaction.items.map((item) => <li key={item.lineNumber}><span><b>{number.format(item.quantity)}×</b> {item.itemName}</span><strong>{money(item.grossSales)}</strong></li>)}</ul>
-    <div className="receipt-rule" /><div className="receipt-total"><span>Total</span><strong>{money(transaction.grandTotal)}</strong></div><p className="receipt-payment">{transaction.paymentType}</p>
+    <div className="receipt-rule" />{discount > 0 && <div className="receipt-breakdown"><div><span>Subtotal</span><strong>{money(transaction.subtotal)}</strong></div><div className="receipt-discount"><span>Discount ({number.format(percent)}%)<small>{transaction.discountName || "POS discount / reduction"}</small></span><strong>−{money(discount)}</strong></div>{transaction.taxAmount != null && transaction.taxAmount !== 0 && <div><span>Tax</span><strong>{money(transaction.taxAmount)}</strong></div>}</div>}<div className="receipt-total"><span>Total</span><strong>{money(transaction.grandTotal)}</strong></div><p className="receipt-payment">{transaction.paymentType}</p>
   </article>;
 }

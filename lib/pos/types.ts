@@ -13,6 +13,9 @@ export interface PosTransaction {
   data_transaksi: PosItem[];
   sub_total: number;
   grand_total: number;
+  diskon?: number;
+  nama_diskon?: string;
+  pajak?: number;
   kode: string;
   no_struk: number;
   timestamp: string;

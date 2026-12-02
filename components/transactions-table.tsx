@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { TransactionPage } from "@/lib/analytics/types";
+import { receiptDiscount } from "@/lib/analytics/pricing";
 
 const currencyFormatter = new Intl.NumberFormat("id-ID", {
   style: "currency",
@@ -106,10 +107,12 @@ export function TransactionsTable({ initialData }: { initialData: TransactionPag
             </tr>
           </thead>
           <tbody>
-            {data.transactions.map((transaction) => (
-              <tr key={transaction.transactionCode}>
+            {data.transactions.map((transaction) => {
+              const discount = receiptDiscount(transaction.subtotal, transaction.grandTotal, transaction.discountAmount);
+              return <tr key={transaction.transactionCode} className={discount > 0 ? "transaction-discounted" : undefined}>
                 <td>
                   <strong>#{transaction.receiptNumber}</strong>
+                  {discount > 0 && <span className="discount-badge">{transaction.subtotal > 0 && discount >= transaction.subtotal ? "100% discount" : "Discount applied"}</span>}
                   <small>{transaction.transactionCode}</small>
                 </td>
                 <td>{orderedAt(transaction.occurredAt, data.store.timeZone)}</td>
@@ -124,9 +127,9 @@ export function TransactionsTable({ initialData }: { initialData: TransactionPag
                   </ul>
                 </td>
                 <td><span className="payment-pill">{transaction.paymentType}</span></td>
-                <td className="amount-cell"><strong>{currencyFormatter.format(transaction.grandTotal)}</strong></td>
+                <td className="amount-cell"><strong>{currencyFormatter.format(transaction.grandTotal)}</strong>{discount > 0 && <small className="transaction-discount-amount">Discount −{currencyFormatter.format(discount)}{transaction.discountName && <span>{transaction.discountName}</span>}</small>}</td>
               </tr>
-            ))}
+            })}
           </tbody>
         </table>
         {!data.transactions.length && <div className="empty-state">No transactions were recorded for this date.</div>}
