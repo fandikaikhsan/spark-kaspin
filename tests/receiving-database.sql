@@ -46,8 +46,12 @@ begin
     perform public.submit_receiving(v_bad,v_store,'Andi Salsa','qa-receiving',v_lines); raise exception 'Inactive store accepted';
   exception when check_violation then null; end;
   update public.stores set active=true where id=v_store;
-  -- Edit the catalog unit after saving: historical receipts and exact retries stay unchanged.
-  perform public.save_inventory_item('QA-RECEIVING-BEEF','{"name":"QA Renamed Beef","baseUom":"g","purchasePrice":70000,"purchaseQuantity":1,"purchaseUnitName":"carton","purchaseConversion":1000}');
+  -- Used units are immutable; name/cost edits preserve receipt snapshots and retries.
+  begin
+    perform public.save_inventory_item('QA-RECEIVING-BEEF','{"name":"QA Renamed Beef","baseUom":"g","purchasePrice":70000,"purchaseQuantity":1,"purchaseUnitName":"carton","purchaseConversion":1000}');
+    raise exception 'Used receiving unit changed';
+  exception when check_violation then null; end;
+  perform public.save_inventory_item('QA-RECEIVING-BEEF','{"name":"QA Renamed Beef","baseUom":"g","purchasePrice":70000,"purchaseQuantity":1,"purchaseUnitName":"pack","purchaseConversion":500}');
   begin
     perform public.submit_receiving(v_bad,v_store,'Andi Salsa','qa-receiving',v_lines); raise exception 'Stale unit accepted';
   exception when serialization_failure then null; end;

@@ -1,172 +1,61 @@
 "use client";
-
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import styles from "./items.module.css";
-import { useId, useMemo, useState, type FormEvent } from "react";
 import { Icon } from "./dashboard-charts";
-import { BASE_UNITS, BASE_UNIT_LABELS, itemCost, parseItemInput, standardConversion, type BaseUnit, type Item, type ItemInput } from "@/lib/items/model";
+import { BASE_UNITS, itemCost, itemUnits, parseItemInput, standardConversion, type Item, type ItemInput, type ItemUnit } from "@/lib/items/model";
 
-const money = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 2 });
-const quantity = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 9 });
-const date = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Makassar" });
-
-type Draft = {
-  id: string; supplier: string; name: string; baseUom: BaseUnit; purchaseUnitName: string;
-  purchasePrice: string; purchaseQuantity: string; purchaseConversion: string;
-};
-
-function ItemForm({ existing, busy, onCancel, onSave }: {
-  existing: Item | null; busy: boolean; onCancel: () => void; onSave: (input: ItemInput) => Promise<void>;
-}) {
-  const unitListId = useId();
-  const [draft, setDraft] = useState<Draft>(existing ? {
-    id: existing.id, supplier: existing.supplier || "", name: existing.name, baseUom: existing.baseUom, purchaseUnitName: existing.purchaseUnitName,
-    purchasePrice: String(existing.purchasePrice), purchaseQuantity: String(existing.purchaseQuantity),
-    purchaseConversion: String(existing.purchaseConversion),
-  } : { id: "", supplier: "", name: "", baseUom: "g", purchaseUnitName: "g", purchasePrice: "", purchaseQuantity: "1", purchaseConversion: "1" });
-  const [error, setError] = useState<string | null>(null);
-  let automaticConversion: number | null = null;
-  let unitError: string | null = null;
-  try { automaticConversion = standardConversion(draft.purchaseUnitName, draft.baseUom); }
-  catch (error) { unitError = error instanceof Error ? error.message : "Choose a compatible unit"; }
-
-  const preview = useMemo(() => {
-    if (!draft.purchasePrice.trim() || !draft.purchaseQuantity.trim() || !draft.purchaseConversion.trim()) return null;
-    try {
-      return itemCost(parseItemInput({ ...draft, purchasePrice: Number(draft.purchasePrice),
-        purchaseQuantity: Number(draft.purchaseQuantity), purchaseConversion: Number(draft.purchaseConversion) }));
-    } catch { return null; }
-  }, [draft]);
-
-  function changeBase(baseUom: BaseUnit) {
-    setDraft((previous) => {
-      if (previous.purchaseUnitName.trim().toLowerCase() === previous.baseUom) {
-        return { ...previous, baseUom, purchaseUnitName: baseUom, purchaseConversion: "1" };
-      }
-      try {
-        const conversion = standardConversion(previous.purchaseUnitName, baseUom);
-        return { ...previous, baseUom, purchaseConversion: conversion === null ? "" : String(conversion) };
-      } catch { return { ...previous, baseUom, purchaseUnitName: baseUom, purchaseConversion: "1" }; }
-    });
-    setError(null);
-  }
-
-  function changePurchaseUnit(purchaseUnitName: string) {
-    setDraft((previous) => {
-      try {
-        const conversion = standardConversion(purchaseUnitName, previous.baseUom);
-        return { ...previous, purchaseUnitName, purchaseConversion: conversion === null ? "" : String(conversion) };
-      } catch { return { ...previous, purchaseUnitName, purchaseConversion: "" }; }
-    });
-    setError(null);
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(null);
-    try {
-      const input = parseItemInput({ ...draft, purchasePrice: Number(draft.purchasePrice),
-        purchaseQuantity: Number(draft.purchaseQuantity), purchaseConversion: Number(draft.purchaseConversion) });
-      await onSave(input);
-    } catch (error) { setError(error instanceof Error ? error.message : "Could not save item"); }
-  }
-
-  return <form className={`engineering-editor ${styles.editor}`} onSubmit={(event) => void submit(event)} aria-label={existing ? `Edit ${existing.name}` : "Create item"}>
-    <fieldset disabled={busy}>
-      <div className="engineering-section-heading"><div><p className="eyebrow">{existing ? "Edit item" : "New item"}</p><h2>{existing ? existing.name : "Add purchased stock"}</h2></div>
-        <button className="engineering-secondary" type="button" onClick={onCancel}>Cancel</button></div>
-      <div className={styles.formGrid}>
-        <label className={styles.nameField}><span>Item name *</span><input autoFocus required maxLength={200} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="e.g. Fresh milk" /></label>
-        <label><span>Item ID (optional)</span><input maxLength={80} value={draft.id} readOnly={Boolean(existing)} onChange={(event) => setDraft({ ...draft, id: event.target.value })} placeholder="e.g. BB-001" /><small>{existing ? "ID stays fixed after creation." : "Leave blank to generate an ID. Letters, numbers, dots, hyphens, or underscores."}</small></label>
-        <label><span>Base unit *</span><select value={draft.baseUom} onChange={(event) => changeBase(event.target.value as BaseUnit)}>{BASE_UNITS.map((unit) => <option key={unit} value={unit}>{BASE_UNIT_LABELS[unit]}</option>)}</select><small>The unit used to calculate quantities and costs.</small></label>
-        <label><span>Purchase unit *</span><input required maxLength={80} list={unitListId} value={draft.purchaseUnitName} onChange={(event) => changePurchaseUnit(event.target.value)} placeholder="e.g. carton, bag, kg" /><datalist id={unitListId}>{[...BASE_UNITS, "bag", "pack", "bottle", "carton"].map((unit) => <option key={unit} value={unit} />)}</datalist><small>Enter a unit for this item, e.g. pack, carton, or kg.</small></label>
-        <label><span>1 {draft.purchaseUnitName.trim() || "purchase unit"} contains how many {draft.baseUom}? *</span><input required type="number" min="0.000000001" max="1000000000000" step="any" readOnly={automaticConversion !== null} value={draft.purchaseConversion} onChange={(event) => setDraft({ ...draft, purchaseConversion: event.target.value })} aria-invalid={Boolean(unitError)} /><small>{automaticConversion !== null ? "Standard conversion filled automatically." : `Enter the amount in one whole ${draft.purchaseUnitName.trim() || "pack"}, measured in ${draft.baseUom}.`}</small></label>
-        <label><span>Purchase quantity *</span><input required type="number" min="0.000000001" max="1000000000000" step="any" value={draft.purchaseQuantity} onChange={(event) => setDraft({ ...draft, purchaseQuantity: event.target.value })} /><small>Number of {draft.purchaseUnitName.trim() || "purchase units"} covered by the price.</small></label>
-        <label><span>Reference purchase price (IDR) *</span><input required type="number" min="0" max="1000000000000" step="any" value={draft.purchasePrice} onChange={(event) => setDraft({ ...draft, purchasePrice: event.target.value })} /><small>Manager-entered costing reference. Receiving will record quantities only.</small></label>
-        <label className={styles.supplierField}><span>Supplier (optional)</span><textarea maxLength={1000} rows={2} value={draft.supplier} onChange={(event) => setDraft({ ...draft, supplier: event.target.value })} placeholder="Where do we buy this item?" /></label>
-      </div>
-      {unitError && <p className="error" role="alert">{unitError}</p>}
-      <div className={styles.costPreview} aria-live="polite">
-        <div><span>Purchase covers</span><strong>{preview ? `${quantity.format(preview.quantityBase)} ${draft.baseUom}` : "—"}</strong></div>
-        <div><span>Calculated cost per {draft.baseUom}</span><strong>{preview ? money.format(preview.unitCost) : "—"}</strong></div>
-      </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="engineering-form-actions"><span>Required fields are marked *. Blank IDs are generated automatically. Last updated is automatic.</span><button className="engineering-primary" type="submit" disabled={busy || Boolean(unitError)}>{busy ? "Saving…" : existing ? "Save changes" : "Create item"}</button></div>
-    </fieldset>
-  </form>;
+const money = new Intl.NumberFormat("id-ID", { style:"currency", currency:"IDR", maximumFractionDigits:4 });
+const date = new Intl.DateTimeFormat("en-GB", {dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Makassar"});
+type UnitDraft = Omit<ItemUnit,"conversion"> & {key:string;conversion:string};
+function Lock(){return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>;}
+function Actions({label,children}:{label:string;children:ReactNode}){
+  const ref=useRef<HTMLDetailsElement>(null),[position,setPosition]=useState({left:0,top:0});
+  useEffect(()=>{const close=(event:Event)=>{if(!ref.current?.contains(event.target as Node))ref.current?.removeAttribute("open");};window.addEventListener("pointerdown",close);window.addEventListener("scroll",close,true);window.addEventListener("resize",close);return()=>{window.removeEventListener("pointerdown",close);window.removeEventListener("scroll",close,true);window.removeEventListener("resize",close);};},[]);
+  return <details ref={ref} className={styles.actions} onToggle={event=>{if(event.currentTarget.open){const rect=event.currentTarget.querySelector("summary")!.getBoundingClientRect();setPosition({left:Math.max(8,Math.min(window.innerWidth-166,rect.right-156)),top:window.innerHeight-rect.bottom<160?Math.max(8,rect.top-151):rect.bottom+5});}}} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))event.currentTarget.open=false;}} onKeyDown={event=>{if(event.key==="Escape"){event.currentTarget.open=false;event.currentTarget.querySelector("summary")?.focus();}}}><summary aria-label={label} title={label}>···</summary><div className={styles.actionMenu} style={position} onClick={event=>{const button=(event.target as HTMLElement).closest("button");if(button&&!button.disabled)event.currentTarget.closest("details")?.removeAttribute("open");}}>{children}</div></details>;
 }
 
-async function responseError(response: Response, fallback: string) {
-  if (response.status === 401) window.location.assign("/login?next=/items");
-  const body = await response.json().catch(() => null);
-  return typeof body?.error === "string" ? body.error : fallback;
+export function ItemForm({existing,duplicate,busy,onCancel,onSave,onDuplicate,onArchive,onDelete}:{existing:Item|null;duplicate?:Item|null;busy:boolean;onCancel:()=>void;onSave:(input:ItemInput)=>Promise<void>;onDuplicate?:()=>void;onArchive?:()=>void;onDelete?:()=>void}){
+  const source=existing||duplicate,unitList=useId();
+  const [name,setName]=useState(source?`${source.name}${duplicate?" (copy)":""}`:""),[id,setId]=useState(existing?.id||""),[supplier,setSupplier]=useState(source?.supplier||"");
+  const [main,setMain]=useState(source?.baseUom||"g"),[cost,setCost]=useState(source?String(itemCost(source).unitCost):"");
+  const [units,setUnits]=useState<UnitDraft[]>(()=>(source?itemUnits(source):[{name:"g",conversion:1,isActive:true,isMain:true}]).map(unit=>({...unit,...(duplicate?{id:undefined,used:false}:{}),key:unit.id||crypto.randomUUID(),conversion:String(unit.conversion),isMain:unit.isMain??unit.name.toLowerCase()===(source?.baseUom||"g").toLowerCase()})));
+  const [error,setError]=useState<string|null>(null),[showArchived,setShowArchived]=useState(false);
+  const locked=Boolean(existing?.mainUnitLocked);
+  function changeMain(value:string){setMain(value);setUnits(previous=>previous.map(unit=>{if(unit.isMain)return {...unit,name:value,conversion:"1"};let factor:number|null=null;try{factor=standardConversion(unit.name,value);}catch{}return {...unit,conversion:factor===null?"":String(factor)};}));}
+  function changeUnit(key:string,patch:Partial<UnitDraft>){setUnits(previous=>previous.map(unit=>unit.key===key?{...unit,...patch}:unit));setError(null);}
+  async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();setError(null);try{if(!cost.trim())throw new Error("Cost is required. Enter 0 if the item has no cost.");if(units.some(unit=>!unit.conversion.trim()))throw new Error("Enter a conversion for every unit.");await onSave(parseItemInput({id,name,supplier,baseUom:main,cost:Number(cost),updatedAt:existing?.updatedAt,units:units.map(unit=>({...(unit.id?{id:unit.id}:{}),name:unit.name,conversion:Number(unit.conversion),isActive:unit.isActive}))}));}catch(error){setError(error instanceof Error?error.message:"Could not save item");}}
+  return <form className={styles.editor} aria-label={existing?`Edit ${existing.name}`:"Create item"} onSubmit={event=>void submit(event)}><fieldset disabled={busy}>
+    <div className={styles.heading}><p className={styles.eyebrow}>{existing?"Edit item":duplicate?"Duplicate item":"New item"}</p><div className={styles.buttons}><button type="button" className={styles.secondary} onClick={onCancel}>Cancel</button><button type="submit" className={styles.primary}>{busy?"Saving…":existing?"Save changes":"Create item"}</button>{existing&&<Actions label="Item actions"><button type="button" onClick={onDuplicate}>Duplicate</button><button type="button" onClick={onArchive}>{existing.isActive===false?"Restore":"Archive"}</button><button type="button" className={styles.danger} disabled={existing.canDelete===false} title={existing.canDelete===false?"This item has been used. Archive it instead.":undefined} onClick={onDelete}>Delete</button></Actions>}</div></div>
+    <div className={styles.titleRow}><input className={styles.titleInput} aria-label="Item name" autoFocus required maxLength={200} placeholder="e.g. Beef Shortplate" value={name} onChange={event=>setName(event.target.value)}/><span className={styles.editHint} aria-hidden="true">✎</span></div>
+    <label className={styles.identity}><span>Item ID{!existing&&" (optional)"}</span><input aria-label="Item ID" maxLength={80} readOnly={Boolean(existing)} placeholder="Leave blank to generate" value={id} onChange={event=>setId(event.target.value)}/></label>
+    {existing?.isActive===false&&<p className={styles.archiveNotice}>Archived — hidden from new item selections.</p>}
+    <div className={styles.measurements}><label className={styles.field}><span>Main unit *</span><div className={styles.mainInput}><input aria-label="Main unit" required maxLength={80} list={unitList} readOnly={locked} value={main} onChange={event=>changeMain(event.target.value)}/>{locked&&<Lock/>}</div><small>{locked?"Fixed after this item is used.":"All quantities and costs are measured in this unit. Fixed after first use."}</small><datalist id={unitList}>{BASE_UNITS.map(unit=><option key={unit} value={unit}/>)}</datalist></label>
+    <div className={styles.field}><div className={styles.costLabel}><label htmlFor={`${unitList}-cost`}>Cost *</label><span className={styles.help}><button type="button" aria-label="About Cost" aria-describedby={`${unitList}-help`}>?</button><span role="tooltip" id={`${unitList}-help`}>Cost of one main unit. Enter manually until automatic purchase costing is connected.</span></span></div><div className={styles.costInput}><span>Rp</span><input id={`${unitList}-cost`} required type="number" min="0" max="1000000000000" step="any" value={cost} onChange={event=>setCost(event.target.value)}/><span>/ {main||"unit"}</span></div><small>Per 1 {main||"main unit"}</small></div></div>
+    <section className={styles.unitsSection} aria-label="Units and conversions"><div className={styles.sectionHeading}><div><h2>Units &amp; conversions</h2><p>Every unit converts directly to {main||"the main unit"}.</p></div><button className={styles.secondary} type="button" disabled={units.length>=100} onClick={()=>setUnits(previous=>[...previous,{key:crypto.randomUUID(),name:"",conversion:"",isActive:true}])}>+ Add unit</button></div>
+    {units.some(unit=>!unit.isActive)&&<label className={styles.checkbox}><input type="checkbox" checked={showArchived} onChange={event=>setShowArchived(event.target.checked)}/> Show archived units ({units.filter(unit=>!unit.isActive).length})</label>}
+    <div className={styles.unitsWrap}><table className={styles.unitsTable}><thead><tr><th>Unit name</th><th>1 unit equals</th><th>Main unit</th><th>Actions</th></tr></thead><tbody>{units.filter(unit=>unit.isActive||showArchived).map((unit,index)=><tr key={unit.key} className={!unit.isActive?styles.archivedRow:undefined}><td><input aria-label={`Unit ${index+1} name`} required maxLength={80} readOnly={unit.isMain||unit.used} value={unit.isMain?main:unit.name} placeholder="e.g. Pack (500 g)" onChange={event=>changeUnit(unit.key,{name:event.target.value})}/>{!unit.isActive&&<small>Archived</small>}</td><td><input aria-label={`Unit ${index+1} conversion`} required type="number" min="0.000000001" max="1000000000000" step="any" readOnly={unit.isMain||unit.used} value={unit.conversion} placeholder="e.g. 500" onChange={event=>changeUnit(unit.key,{conversion:event.target.value})}/></td><td><span className={styles.referenceUnit}>{main||"—"}</span></td><td>{unit.isMain?<span className={styles.mainBadge}><Lock/> Main</span>:<Actions label={`Actions for ${unit.name||"new unit"}`}><button type="button" onClick={()=>changeUnit(unit.key,{isActive:!unit.isActive})}>{unit.isActive?"Archive":"Restore"}</button><button type="button" className={styles.danger} disabled={unit.used} title={unit.used?"This unit has been used. Archive it instead.":undefined} onClick={()=>setUnits(previous=>previous.filter(row=>row.key!==unit.key))}>Delete</button></Actions>}</td></tr>)}</tbody></table></div><small className={styles.unitHint}>Used units are fixed. Archive an old size and add a new unit when packaging changes.</small></section>
+    <label className={styles.field}><span>Supplier / notes <small>(optional)</small></span><textarea aria-label="Supplier / notes" maxLength={1000} rows={3} value={supplier} onChange={event=>setSupplier(event.target.value)} placeholder="Supplier, where to buy, or anything worth noting…"/></label>
+    {error&&<p className="error" role="alert">{error}</p>}<footer className={styles.footer}>{existing?<time dateTime={existing.updatedAt}>Last updated: {date.format(new Date(existing.updatedAt))} WITA</time>:<span>Required fields are marked *. Blank IDs are generated automatically.</span>}</footer>
+  </fieldset></form>;
 }
-
-export function Items({ initialItems, initialError, startCreating = false }: { initialItems: Item[]; initialError: string | null; startCreating?: boolean }) {
-  const [items, setItems] = useState(initialItems);
-  const [search, setSearch] = useState("");
-  const [editor, setEditor] = useState<Item | "new" | null>(startCreating && !initialError ? "new" : null);
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [mutating, setMutating] = useState(false);
-  const [available, setAvailable] = useState(!initialError);
-  const [error, setError] = useState(initialError);
-  const [message, setMessage] = useState<string | null>(null);
-  const needle = search.trim().toLowerCase();
-  const visible = items.filter((item) => `${item.name} ${item.id}`.toLowerCase().includes(needle));
-
-  async function refresh() {
-    setLoading(true); setError(null);
-    try {
-      const response = await fetch("/api/items", { cache: "no-store" });
-      if (!response.ok) throw new Error(await responseError(response, "Could not load items"));
-      const body = await response.json();
-      setItems(body.items); setAvailable(true); return true;
-    } catch (error) { setError(error instanceof Error ? error.message : "Could not load items"); setAvailable(false); return false; }
-    finally { setLoading(false); }
-  }
-
-  async function save(input: ItemInput) {
-    setMutating(true); setMessage(null); setError(null);
-    try {
-      const existing = editor !== "new" ? editor : null;
-      const response = await fetch(existing ? `/api/items/${encodeURIComponent(existing.id)}` : "/api/items", {
-        method: existing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
-      });
-      if (!response.ok) throw new Error(await responseError(response, "Could not save item"));
-      setEditor(null);
-      const refreshed = await refresh();
-      setMessage(refreshed ? `${input.name} ${existing ? "updated" : "created"}.` : "Item saved. Refresh the list to see the latest data.");
-    } finally { setMutating(false); }
-  }
-
-  async function remove(item: Item) {
-    setMutating(true); setError(null); setMessage(null);
-    try {
-      const response = await fetch(`/api/items/${encodeURIComponent(item.id)}`, { method: "DELETE" });
-      if (!response.ok) throw new Error(await responseError(response, "Could not delete item"));
-      setDeleting(null);
-      const refreshed = await refresh();
-      setMessage(refreshed ? `${item.name} deleted.` : "Item deleted. Refresh the list to see the latest data.");
-    } catch (error) { setError(error instanceof Error ? error.message : "Could not delete item"); }
-    finally { setMutating(false); }
-  }
-
-  const disabled = loading || mutating || editor !== null || !available;
+async function responseError(response:Response,fallback:string){if(response.status===401)window.location.assign("/login?next=/items");const body=await response.json().catch(()=>null);return typeof body?.error==="string"?body.error:fallback;}
+export function Items({initialItems,initialError,startCreating=false}:{initialItems:Item[];initialError:string|null;startCreating?:boolean}){
+  const [items,setItems]=useState(initialItems),[search,setSearch]=useState(""),[includeArchived,setIncludeArchived]=useState(false),[editor,setEditor]=useState<Item|"new"|null>(startCreating&&!initialError?"new":null),[duplicate,setDuplicate]=useState<Item|null>(null);
+  const [deleting,setDeleting]=useState<Item|null>(null),[loading,setLoading]=useState(false),[mutating,setMutating]=useState(false),[error,setError]=useState(initialError),[message,setMessage]=useState<string|null>(null),[available,setAvailable]=useState(!initialError);
+  const visible=items.filter(item=>(includeArchived||item.isActive!==false)&&`${item.name} ${item.id} ${item.supplier||""}`.toLowerCase().includes(search.trim().toLowerCase()));
+  function close(){setEditor(null);setDuplicate(null);}function edit(item:Item){setEditor(item);setDuplicate(null);setError(null);setMessage(null);}function copy(item:Item){setDuplicate(item);setEditor("new");setError(null);setMessage(null);}
+  async function refresh(){setLoading(true);try{const response=await fetch("/api/items",{cache:"no-store"});if(!response.ok)throw new Error(await responseError(response,"Could not load items"));setItems((await response.json()).items);setAvailable(true);return true;}catch(error){setError(error instanceof Error?error.message:"Could not load items");setAvailable(false);return false;}finally{setLoading(false);}}
+  async function save(input:ItemInput){setMutating(true);setError(null);setMessage(null);try{const existing=editor&&editor!=="new"?editor:null;const response=await fetch(existing?`/api/items/${encodeURIComponent(existing.id)}`:"/api/items",{method:existing?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input)});if(!response.ok)throw new Error(await responseError(response,"Could not save item"));close();const ok=await refresh();setMessage(ok?`${input.name} ${existing?"updated":"created"}.`:"Saved. Refresh to load the latest catalogue.");}finally{setMutating(false);}}
+  async function archive(item:Item){setMutating(true);setError(null);setMessage(null);try{const response=await fetch(`/api/items/${encodeURIComponent(item.id)}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:item.isActive===false?"restore":"archive"})});if(!response.ok)throw new Error(await responseError(response,"Could not update archive status"));close();await refresh();setMessage(`${item.name} ${item.isActive===false?"restored":"archived"}.`);}catch(error){setError(error instanceof Error?error.message:"Could not update item");}finally{setMutating(false);}}
+  async function remove(item:Item){setMutating(true);setError(null);try{const response=await fetch(`/api/items/${encodeURIComponent(item.id)}`,{method:"DELETE"});if(!response.ok)throw new Error(await responseError(response,"Could not delete item"));setDeleting(null);close();await refresh();setMessage(`${item.name} deleted.`);}catch(error){setError(error instanceof Error?error.message:"Could not delete item");}finally{setMutating(false);}}
   return <main className={`shell engineering-shell ${styles.shell}`}>
-    <header className="subpage-header"><div><p className="eyebrow">Catalogue</p><h1>Items</h1></div></header>
-    {error && <div className="error" role="alert">{error}</div>}
-    {message && <div className="notice" role="status">{message}</div>}
-    <div className="engineering-toolbar"><label><span>Search items</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by name or ID" /></label>
-      <div className="engineering-toolbar-actions"><button className="engineering-secondary" type="button" disabled={loading || mutating || editor !== null} aria-label="Refresh items" title="Refresh items" onClick={() => { setMessage(null); void refresh(); }}><Icon name="refresh" /></button><button className="engineering-primary" type="button" disabled={disabled} onClick={() => { setEditor("new"); setDeleting(null); setMessage(null); setError(null); }} aria-label="Create item" title="Create item"><Icon name="plus" /></button></div></div>
-    {editor !== null && <ItemForm key={editor === "new" ? "new" : editor.id} existing={editor === "new" ? null : editor} busy={mutating} onCancel={() => setEditor(null)} onSave={save} />}
-    <section aria-label="Item catalog" aria-busy={loading}>
-      <p className={styles.count}>{visible.length === items.length ? `${items.length} ${items.length === 1 ? "item" : "items"}` : `${visible.length} of ${items.length} items`}</p>
-      <div className="engineering-table-wrap"><table className={`engineering-table ${styles.table}`}><thead><tr><th scope="col">Item / ID</th><th scope="col">Supplier</th><th scope="col">Reference purchase price</th><th scope="col">Purchase quantity</th><th scope="col">Conversion</th><th scope="col">Cost per base unit</th><th scope="col">Updated (WITA)</th><th scope="col">Actions</th></tr></thead>
-        <tbody>{visible.map((item) => <tr key={item.id}><td><strong>{item.name}</strong><small className={styles.id}>{item.id}</small></td><td className={styles.supplierNotes}>{item.supplier || "—"}</td><td>{money.format(item.purchasePrice)}</td><td>{quantity.format(item.purchaseQuantity)} {item.purchaseUnitName}</td><td>1 {item.purchaseUnitName} = {quantity.format(item.purchaseConversion)} {item.baseUom}</td><td><strong>{money.format(itemCost(item).unitCost)} / {item.baseUom}</strong></td><td><time dateTime={item.updatedAt}>{date.format(new Date(item.updatedAt))}</time></td><td>
-          <div className="engineering-row-actions"><button className="engineering-secondary" type="button" disabled={disabled} aria-label={`Edit ${item.name}`} onClick={() => { setEditor(item); setDeleting(null); setMessage(null); setError(null); }}>Edit</button><button className="engineering-delete" type="button" disabled={disabled} aria-label={`Delete ${item.name}`} onClick={() => { setDeleting(item.id); setMessage(null); setError(null); }}>Delete</button></div>
-          {deleting === item.id && <div className="engineering-delete-confirm" role="group" aria-label={`Confirm deletion of ${item.name}`}><p>Delete {item.name}?</p><button className="engineering-delete" type="button" disabled={mutating} onClick={() => void remove(item)}>{mutating ? "Deleting…" : "Confirm delete"}</button><button className="engineering-secondary" type="button" disabled={mutating} onClick={() => setDeleting(null)}>Cancel</button></div>}
-        </td></tr>)}
-        {!visible.length && <tr><td colSpan={8} className="engineering-empty">{loading ? "Loading items…" : !available ? "Items are unavailable. Use Refresh to try again." : items.length ? "No items match your search." : "No items yet. Create your first raw material or purchased item."}</td></tr>}
-      </tbody></table></div>
-    </section>
+    {editor===null?<header className="subpage-header"><div><p className="eyebrow">Catalogue</p><h1>Items</h1></div></header>:<nav className={styles.breadcrumb} aria-label="Breadcrumb"><span>Catalogue</span><span>/</span><button type="button" disabled={mutating} onClick={close}>Items</button></nav>}
+    {error&&<div className="error" role="alert">{error}</div>}{message&&<div className="notice" role="status">{message}</div>}
+    {editor!==null?<ItemForm key={editor==="new"?`new-${duplicate?.id||""}`:editor.id} existing={editor==="new"?null:editor} duplicate={duplicate} busy={mutating} onCancel={close} onSave={save} onDuplicate={()=>editor!=="new"&&copy(editor)} onArchive={()=>editor!=="new"&&void archive(editor)} onDelete={()=>editor!=="new"&&setDeleting(editor)}/>:<>
+      <div className="engineering-toolbar"><label><span>Search items</span><input type="search" placeholder="Search by name, ID or notes" value={search} onChange={event=>setSearch(event.target.value)}/></label><div className="engineering-toolbar-actions"><button className="engineering-secondary" disabled={loading||mutating} aria-label="Refresh items" title="Refresh items" onClick={()=>{setError(null);void refresh();}}><Icon name="refresh"/></button><button className="engineering-primary" disabled={!available||loading||mutating} onClick={()=>{setEditor("new");setDuplicate(null);setMessage(null);setError(null);}}><Icon name="plus"/> New item</button></div></div>
+      <div className={styles.listMeta}><span>{visible.length} {visible.length===1?"item":"items"}</span><label className={styles.checkbox}><input type="checkbox" checked={includeArchived} onChange={event=>setIncludeArchived(event.target.checked)}/> Include archived</label></div>
+      <section aria-label="Item catalogue" aria-busy={loading}><div className={`engineering-table-wrap ${styles.listWrap}`}><table className={`engineering-table ${styles.table}`}><thead><tr><th>Item / ID</th><th>Main unit</th><th>Cost</th><th>Units</th><th>Supplier / notes</th><th>Updated (WITA)</th><th>Actions</th></tr></thead><tbody>{visible.map(item=><tr key={item.id} className={item.isActive===false?styles.archivedRow:undefined}><td><button className={styles.itemName} onClick={()=>edit(item)}>{item.name}</button><small className={styles.id}>{item.id}{item.isActive===false&&" · Archived"}</small></td><td>{item.baseUom}</td><td><strong>{money.format(itemCost(item).unitCost)}</strong><small>per {item.baseUom}</small></td><td>{itemUnits(item).filter(unit=>unit.isActive).length}</td><td className={styles.supplierNotes}>{item.supplier||"—"}</td><td><time dateTime={item.updatedAt}>{date.format(new Date(item.updatedAt))}</time></td><td><div className={styles.buttons}><button className={styles.secondary} disabled={mutating} onClick={()=>edit(item)}>Edit</button><Actions label={`Actions for ${item.name}`}><button disabled={mutating} onClick={()=>copy(item)}>Duplicate</button><button disabled={mutating} onClick={()=>void archive(item)}>{item.isActive===false?"Restore":"Archive"}</button><button className={styles.danger} disabled={mutating||item.canDelete===false} title={item.canDelete===false?"This item has been used. Archive it instead.":undefined} onClick={()=>setDeleting(item)}>Delete</button></Actions></div></td></tr>)}{!visible.length&&<tr><td colSpan={7} className="engineering-empty">{loading?"Loading items…":!available?"Items are unavailable. Refresh to try again.":"No items found."}</td></tr>}</tbody></table></div></section>
+    </>}
+    {deleting&&<div className={styles.dialogBackdrop}><section className={styles.dialog} role="alertdialog" aria-modal="true" aria-labelledby="delete-item-heading"><h2 id="delete-item-heading">Delete {deleting.name}?</h2><p>This permanently removes this unused item and its units.</p><div className={styles.buttons}><button autoFocus className={styles.secondary} disabled={mutating} onClick={()=>setDeleting(null)}>Cancel</button><button className={styles.deleteButton} disabled={mutating} onClick={()=>void remove(deleting)}>{mutating?"Deleting…":"Delete item"}</button></div></section></div>}
   </main>;
 }

@@ -50,9 +50,9 @@ export async function stockFormReferences(): Promise<StockReference[]> {
   const result=await Promise.all((["items","bases"] as const).map(async table=>{
     const rows: StockReference[]=[];
     for(let offset=0;;offset+=1000){
-      const {data,error}=await getSupabaseAdmin().from(table).select("id,name,base_uom").order("name").order("id").range(offset,offset+999);
+      const {data,error}=await getSupabaseAdmin().from(table).select(table==="items"?"id,name,base_uom,is_active":"id,name,base_uom").order("name").order("id").range(offset,offset+999);
       if(error)stockFormError(error);
-      rows.push(...(data||[]).map(row=>({id:row.id,name:row.name,kind:table==="items"?"item" as const:"base" as const,unit:row.base_uom})));
+      rows.push(...((data||[]) as unknown as {id:string;name:string;base_uom:string;is_active?:boolean}[]).map(row=>({id:row.id,name:row.name,kind:table==="items"?"item" as const:"base" as const,unit:row.base_uom,...(table==="items"?{isActive:row.is_active}:{})})));
       if(!data || data.length<1000)return rows;
     }
   }));

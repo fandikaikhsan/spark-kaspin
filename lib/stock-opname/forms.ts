@@ -14,7 +14,7 @@ export type StockFormEntry = {
   id: string; storeId: string; formId: string; revision: number; countedBy: string;
   answers: Record<string, number | boolean | null>;
 };
-export type StockReference = { id: string; name: string; kind: "item" | "base"; unit: string };
+export type StockReference = { id: string; name: string; kind: "item" | "base"; unit: string; isActive?: boolean };
 
 function object(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new ItemError(`${label} diperlukan`);

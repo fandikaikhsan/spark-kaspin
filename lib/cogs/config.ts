@@ -1,4 +1,4 @@
-import { BASE_UNITS, ItemError, parseItemId } from "@/lib/items/model";
+import { ItemError, parseItemId } from "@/lib/items/model";
 import { OUTPUT_UNITS } from "@/lib/bases/model";
 import { STOCK_FIELDS } from "@/lib/stock-opname/template";
 import { parseStockUuid } from "@/lib/stock-opname/model";
@@ -31,7 +31,7 @@ export function parseCogsConfig(value: unknown): CogsConfigInput {
     return { storeId, kind: raw.kind, mapping: { itemCode: posCode(row.itemCode), productId: parseItemId(row.productId), outputQuantity: factor(row.outputQuantity), outputUom: row.outputUom as PosMapping["outputUom"] } };
   }
   if (raw.kind === "count") {
-    if (!BASE_UNITS.includes(row.baseUom as CountMapping["baseUom"])) throw new ItemError("Choose a valid item base unit");
+    if (typeof row.baseUom!=="string" || !row.baseUom.trim() || row.baseUom.trim().length>80) throw new ItemError("Choose a valid item main unit");
     return { storeId, kind: raw.kind, mapping: { fieldKey: countKey(row.fieldKey), itemId: parseItemId(row.itemId), conversion: factor(row.conversion), baseUom: row.baseUom as CountMapping["baseUom"] } };
   }
   throw new ItemError("Unknown configuration action");

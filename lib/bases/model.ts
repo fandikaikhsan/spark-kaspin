@@ -1,8 +1,8 @@
-import { BASE_UNITS, BASE_UNIT_LABELS, ItemError, itemCost, parseItemId, standardConversion, type Item, type BaseUnit } from "@/lib/items/model";
+import { BASE_UNITS, BASE_UNIT_LABELS, ItemError, itemCost, itemUnits, itemUnitFactor, parseItemId, type Item } from "@/lib/items/model";
 
 export const OUTPUT_UNITS = ["porsi", ...BASE_UNITS] as const;
 export type OutputUnit = typeof OUTPUT_UNITS[number];
-export const OUTPUT_LABELS = { ...BASE_UNIT_LABELS, porsi: "Portions (porsi)" };
+export const OUTPUT_LABELS: Record<OutputUnit,string> = { g: BASE_UNIT_LABELS.g, kg: BASE_UNIT_LABELS.kg, ml: BASE_UNIT_LABELS.ml, l: BASE_UNIT_LABELS.l, pcs: BASE_UNIT_LABELS.pcs, porsi: "Portions (porsi)" };
 export type BaseIngredient = { itemId: string; quantity: number; uom: string };
 export type BaseInput = { id?: string; name: string; baseUom: OutputUnit; yieldQuantity: number; ingredients: BaseIngredient[] };
 export type PreparedBase = BaseInput & { id: string; recipeId: string; updatedAt: string };
@@ -29,22 +29,18 @@ export function parseBaseInput(value: unknown): BaseInput {
     const itemId = parseItemId(row.itemId);
     if (typeof row.uom !== "string" || !row.uom.trim() || row.uom.trim().length > 80) throw new ItemError(`Choose a unit for ingredient ${index + 1}`);
     let uom = row.uom.trim();
-    if (BASE_UNITS.includes(uom.toLowerCase() as BaseUnit)) uom = uom.toLowerCase();
+    if ((BASE_UNITS as readonly string[]).includes(uom.toLowerCase())) uom = uom.toLowerCase();
     return { itemId, quantity: positive(row.quantity, `Ingredient ${index + 1} quantity`), uom };
   });
   return { ...(id ? { id } : {}), name: input.name.trim(), baseUom: input.baseUom as OutputUnit,
     yieldQuantity: positive(input.yieldQuantity, "Batch yield"), ingredients };
 }
 
-export function ingredientUnits(item: Item): string[] {
-  const units = BASE_UNITS.filter((unit) => { try { return standardConversion(unit, item.baseUom) !== null; } catch { return false; } });
-  return [...new Set([...units, item.purchaseUnitName])];
+export function ingredientUnits(item: Item, currentUnit?: string): string[] {
+  return itemUnits(item).filter(unit => unit.isActive || unit.name.toLowerCase() === currentUnit?.toLowerCase()).map(unit => unit.name);
 }
 export function ingredientQuantityBase(row: BaseIngredient, item: Item): number {
-  const standard = standardConversion(row.uom, item.baseUom);
-  const factor = standard ?? (row.uom.toLowerCase() === item.purchaseUnitName.toLowerCase() ? item.purchaseConversion : null);
-  if (factor === null) throw new ItemError(`Choose a valid unit for ${item.name}`);
-  return row.quantity * factor;
+  return row.quantity * itemUnitFactor(item, row.uom);
 }
 export function baseCost(input: Pick<BaseInput, "ingredients" | "yieldQuantity">, items: Item[]) {
   const catalog = new Map(items.map((item) => [item.id, item]));

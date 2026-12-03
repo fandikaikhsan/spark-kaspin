@@ -12,12 +12,13 @@ function databaseError(error: { code: string; message: string }): never {
 export async function listReceivingItems(): Promise<ReceivingItem[]> {
   const items: ReceivingItem[] = [];
   for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await getSupabaseAdmin().from("items").select("id,name,base_uom,updated_at,purchase_unit:units!items_purchase_unit_fk(name)")
+    const { data, error } = await getSupabaseAdmin().from("items").select("id,name,base_uom,updated_at,purchase_unit:units!items_purchase_unit_fk(name),units:units!units_item_id_fkey(name,is_active)").eq("is_active", true)
       .order("name").order("id").range(offset, offset + 999);
     if (error) databaseError(error);
-    for (const row of (data || []) as unknown as { id: string; name: string; base_uom: ReceivingItem["baseUom"]; updated_at: string; purchase_unit: { name: string } }[]) {
+    for (const row of (data || []) as unknown as { id: string; name: string; base_uom: ReceivingItem["baseUom"]; updated_at: string; purchase_unit: { name: string }; units: { name: string; is_active: boolean }[] }[]) {
       if (!row.purchase_unit) throw new ItemError(`Satuan pembelian belum diatur untuk ${row.name}`, 409);
-      items.push({ id: row.id, name: row.name, baseUom: row.base_uom, purchaseUnitName: row.purchase_unit.name, updatedAt: row.updated_at });
+      const units = row.units.map(unit => ({ name: unit.name, isActive: unit.is_active }));
+      items.push({ id: row.id, name: row.name, baseUom: row.base_uom, purchaseUnitName: units.find(unit=>unit.isActive && unit.name===row.purchase_unit.name)?.name || row.base_uom, updatedAt: row.updated_at, units });
     }
     if (!data || data.length < 1000) return items;
   }

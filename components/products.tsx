@@ -25,7 +25,7 @@ function ProductForm({ existing, catalog, busy, onCancel, onSave, onCategory }: 
   const [nextKey, setNextKey] = useState(lines.length); const [error, setError] = useState<string | null>(null);
   const parents = catalog.products.filter((product) => product.type === "menu" && product.id !== existing?.id);
   const options: ProductIngredientOption[] = [
-    ...catalog.items.map((item) => ({ id: `item:${item.id}`, name: item.name, typeLabel: "Raw material", detail: `Raw material · ${item.id} · ${item.baseUom}` })),
+    ...catalog.items.filter(item => item.isActive !== false || lines.some(line => line.kind === "item" && line.ingredientId === item.id)).map((item) => ({ id: `item:${item.id}`, name: item.name, typeLabel: item.isActive === false ? "Archived raw material" : "Raw material", detail: `Raw material · ${item.id} · ${item.baseUom}` })),
     ...catalog.bases.map((base) => ({ id: `base:${base.id}`, name: base.name, typeLabel: "Base", detail: `Base · ${base.id} · ${base.baseUom}` })),
   ];
   function input() { return parseProductInput({ id, name, type, parentProductId: type === "variant" ? parent : null, categoryId: categoryId || null, salesPrice: Number(price), baseUom, yieldQuantity: Number(yieldQuantity), ingredients: lines.map((line) => ({ ...line, quantity: Number(line.quantity) })) }); }

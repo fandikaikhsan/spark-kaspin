@@ -1,4 +1,4 @@
-import { standardConversion } from "@/lib/items/model";
+import { standardConversion, itemUnitFactor } from "@/lib/items/model";
 import { STOCK_FIELDS } from "@/lib/stock-opname/template";
 import type { CogsBase, CogsCalculation, CogsCount, CogsItem, CogsProduct, CogsReceipt, CogsRow, CogsSale, CountMapping, PosMapping } from "./types";
 
@@ -16,8 +16,7 @@ function convert(from: string, to: string): number {
 function itemQuantity(quantity: number, uom: string, item: CogsItem) {
   positive(quantity, `Recipe quantity for ${item.name}`);
   // Custom units belong to the referenced item, never a universal pack size.
-  const factor = uom.trim().toLowerCase() === item.purchaseUnitName.trim().toLowerCase()
-    ? positive(item.purchaseConversion, `Purchase conversion for ${item.name}`) : convert(uom, item.baseUom);
+  const factor = itemUnitFactor(item, uom);
   return quantity * factor;
 }
 const message = (error: unknown) => error instanceof Error ? error.message : "Invalid recipe";

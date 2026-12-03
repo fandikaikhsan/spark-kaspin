@@ -1,6 +1,6 @@
 import { itemErrorResponse, readItemBody, requireItemManager } from "@/lib/items/auth";
-import { parseItemId, parseItemInput } from "@/lib/items/model";
-import { deleteItem, saveItem } from "@/lib/items/service";
+import { ItemError, parseItemId, parseItemInput } from "@/lib/items/model";
+import { deleteItem, saveItem, setItemActive } from "@/lib/items/service";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -8,7 +8,11 @@ export async function PATCH(request: Request, context: Context) {
   try {
     await requireItemManager();
     const id = parseItemId((await context.params).id);
-    await saveItem(id, parseItemInput(await readItemBody(request)));
+    const body = await readItemBody(request);
+    if (body && typeof body === "object" && !Array.isArray(body) && "action" in body) {
+      if (body.action !== "archive" && body.action !== "restore") throw new ItemError("Unknown item action");
+      await setItemActive(id, body.action === "restore");
+    } else await saveItem(id, parseItemInput(body));
     return Response.json({ id }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return itemErrorResponse(error); }
 }

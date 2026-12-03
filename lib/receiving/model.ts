@@ -2,13 +2,14 @@ import { BASE_UNITS, ItemError, parseItemId, standardConversion, type BaseUnit }
 import { EMPLOYEE_NAMES, type EmployeeName } from "@/lib/operations/employees";
 
 // Operational catalog projection: no prices or supplier details are sent to the form.
-export type ReceivingItem = { id: string; name: string; baseUom: BaseUnit; purchaseUnitName: string; updatedAt: string };
+export type ReceivingItem = { id: string; name: string; baseUom: BaseUnit; purchaseUnitName: string; updatedAt: string; units?: { name: string; isActive: boolean }[] };
 export type ReceivingLineInput = { itemId: string; quantity: number; uom: string; itemUpdatedAt: string };
 export type ReceivingInput = { id: string; storeId: string; receivedBy: EmployeeName; lines: ReceivingLineInput[] };
 export type Receiving = { id: string; storeId: string; receivedBy: string; receivedAt: string;
   lines: { itemId: string; name: string; quantity: number; uom: string }[] };
 
 export function receivingUnits(item: ReceivingItem): string[] {
+  if (item.units) return item.units.filter(unit => unit.isActive).map(unit => unit.name);
   const compatible = BASE_UNITS.filter((unit) => { try { return standardConversion(unit, item.baseUom) !== null; } catch { return false; } });
   return [...new Set([item.purchaseUnitName, ...compatible])];
 }
@@ -36,7 +37,7 @@ export function parseReceiving(value: unknown): ReceivingInput {
     if (typeof row.itemUpdatedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(row.itemUpdatedAt) || !Number.isFinite(Date.parse(row.itemUpdatedAt))) throw new ItemError("Data barang tidak lengkap. Muat ulang halaman.");
     if (typeof row.uom !== "string" || !row.uom.trim() || row.uom.trim().length > 80) throw new ItemError(`Pilih satuan pada baris ${index + 1}`);
     const uom = row.uom.trim();
-    return { itemId, quantity: row.quantity, uom: BASE_UNITS.includes(uom.toLowerCase() as BaseUnit) ? uom.toLowerCase() : uom, itemUpdatedAt: row.itemUpdatedAt };
+    return { itemId, quantity: row.quantity, uom: (BASE_UNITS as readonly string[]).includes(uom.toLowerCase()) ? uom.toLowerCase() : uom, itemUpdatedAt: row.itemUpdatedAt };
   });
   return { id, storeId, receivedBy: input.receivedBy as EmployeeName, lines };
 }

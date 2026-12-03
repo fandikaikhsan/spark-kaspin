@@ -137,6 +137,6 @@ export async function getCogsReport(store: Store, startDate: string, endDate: st
   const [openingData,closingData]=await Promise.all([opening?countLines(opening):null,closing?countLines(closing):null]);
   const result=calculateConsumption({...catalog,...config,opening:openingData,closing:closingData,sales,receipts,salesIssues});
   return {...result,storeId:store.id,startDate,endDate,opening,closing:closing||null,counts,lastSyncedAt,setup:{...config,
-    items:catalog.items.map(({id,name,baseUom,purchaseUnitName,purchaseConversion})=>({id,name,baseUom,purchaseUnitName,purchaseConversion})),
+    items:catalog.items.map(({id,name,baseUom,purchaseUnitName,purchaseConversion,units})=>({id,name,baseUom,purchaseUnitName,purchaseConversion,units})),
     products:catalog.products.map(({id,name,type,baseUom})=>({id,name,type,baseUom}))}};
 }
