@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { TransactionPage } from "@/lib/analytics/types";
@@ -60,16 +59,7 @@ export function TransactionsTable({ initialData }: { initialData: TransactionPag
 
   return (
     <main className="shell transactions-shell">
-      <header className="subpage-header">
-        <div>
-          <p className="eyebrow">Spark Intelligence</p>
-          <h1>Transactions</h1>
-          <p className="subtitle">Every receipt recorded for the selected business day.</p>
-        </div>
-        <nav className="header-actions" aria-label="Account and navigation">
-          <Link className="back-link" href="/">Back to dashboard</Link>
-        </nav>
-      </header>
+      <header className="subpage-header"><div><p className="eyebrow">Dashboard</p><h1>Transactions</h1></div></header>
 
       <section className="transaction-filters" aria-label="Transaction filters">
         <label>

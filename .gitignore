@@ -15,3 +15,6 @@ worker.js.zip
 
 # Local production catalog snapshot
 staffing-preflight.json
+
+supabase/backups/
+*.tsbuildinfo

@@ -5,7 +5,7 @@ import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Spark Intelligence",
+  title: "Sarkop Dashboard",
   description: "Daily item sales and transaction activity from the POS system.",
 };
 

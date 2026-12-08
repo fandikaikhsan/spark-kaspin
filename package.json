@@ -8,6 +8,15 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
+    "local:check": "node scripts/local-supabase.mjs check",
+    "local:source": "node scripts/local-supabase.mjs source",
+    "local:start": "node scripts/local-supabase.mjs start",
+    "local:stop": "node scripts/local-supabase.mjs stop",
+    "local:status": "node scripts/local-supabase.mjs status",
+    "local:progress": "node scripts/local-supabase.mjs progress",
+    "local:clone": "node scripts/local-supabase.mjs clone",
+    "local:migrate": "node scripts/local-supabase.mjs migrate",
+    "local:sync": "node scripts/local-sync.mjs",
     "aws:build": "sam build",
     "aws:validate": "sam validate --lint",
     "db:staffing:check": "node scripts/staffing-migrations.mjs --staffing-only",
@@ -15,7 +24,7 @@
     "aws:build:staffing": "node scripts/build-staffing-poller.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
@@ -33,6 +42,7 @@
     "esbuild": "^0.25.9",
     "eslint": "^9.35.0",
     "eslint-config-next": "^15.5.2",
+    "supabase": "^2.120.0",
     "typescript": "^5.8.3",
     "vitest": "^3.2.4"
   },

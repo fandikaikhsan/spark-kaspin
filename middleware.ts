@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session";
 import { allowedPath, currentSession } from "@/lib/auth/current-user";
+import { isEmployeeFormRequest } from "@/lib/operations/access";
 
 export async function middleware(request: NextRequest) {
   // Telegram authenticates with its own secret header, independently of dashboard cookies.
   if (request.nextUrl.pathname === "/api/telegram/staffing") return NextResponse.next();
+  if (isEmployeeFormRequest(request.nextUrl.pathname, request.method)) return NextResponse.next();
   let session;
   try {
     session = await currentSession(await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value));
