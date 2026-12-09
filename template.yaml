@@ -24,6 +24,8 @@ Parameters:
     NoEcho: true
   TelegramAllowedChatId:
     Type: String
+    Default: ""
+    Description: Legacy POS chat ID used until the dashboard access list is first saved.
   RefreshTime:
     Type: String
     Default: "3"

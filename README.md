@@ -67,16 +67,7 @@ to add the private managed-user table used by dashboard login.
 
 1. Open a chat with `@BotFather`.
 2. Run `/newbot` and save the bot token as `TELEGRAM_BOT_TOKEN`.
-3. Open your new bot and send `/start`.
-4. Before registering a webhook, find your chat ID locally:
-
-   ```bash
-   curl -sS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates" \
-     | jq '.result[-1].message.chat.id'
-   ```
-
-5. Save that number as `TELEGRAM_ALLOWED_CHAT_ID`.
-6. Generate a webhook secret containing only Telegram-supported characters:
+3. Generate a webhook secret containing only Telegram-supported characters:
 
    ```bash
    openssl rand -hex 24
@@ -159,12 +150,18 @@ curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" 
     '{url:$url, secret_token:$secret, allowed_updates:["message"]}')"
 ```
 
-Then test in the bot chat:
+For an existing database, apply [`20261209090000_pos_telegram_settings.sql`](supabase/migrations/20261209090000_pos_telegram_settings.sql) before deploying the updated dashboard and POS Telegram Lambda. Both use the same Supabase project for the access list.
+
+Open **Settings → Telegram → Akses bot POS** as a dashboard admin. Save one numeric Telegram user ID per line. Users can send `/start` to the POS bot in a private chat to see their ID if access is missing. Saving the list replaces the legacy `TELEGRAM_ALLOWED_CHAT_ID` setting. An empty list disables POS commands for everyone.
+
+Then test in a private chat with the POS bot:
 
 - `/status`
 - `/stores`
 - `/sync` when there is only one store
 - `/sync <store-id> 2026-09-27` when there are multiple stores
+
+If `/start` and `/stores` both get no reply, check that the bot's registered webhook points to the POS Telegram Lambda and that its webhook secret matches. A reply to `/jadwal` comes from the separate staffing bot.
 
 ## 5. Vercel dashboard setup
 
@@ -282,7 +279,7 @@ Deployment uses `pnpm@10.17.1` and requires Node.js 22 or newer, as declared in 
 | `SUPABASE_SECRET_KEY` | AWS and Vercel server | Private `sb_secret_…` server key |
 | `TELEGRAM_BOT_TOKEN` | Telegram Lambda | BotFather token |
 | `TELEGRAM_WEBHOOK_SECRET` | Telegram Lambda | Validates Telegram’s webhook header |
-| `TELEGRAM_ALLOWED_CHAT_ID` | Telegram Lambda | Only this chat can run commands |
+| `TELEGRAM_ALLOWED_CHAT_ID` | Telegram Lambda | Optional legacy chat ID until the dashboard access list is first saved |
 | `SETTINGS_ADMIN_USERNAME` | Vercel | Username protecting `/settings` and `/api/stores` |
 | `SETTINGS_ADMIN_PASSWORD` | Vercel | Long unique password for the bootstrap super-admin |
 | `AUTH_SESSION_SECRET` | Vercel | Signs 12-hour HTTP-only dashboard sessions |
