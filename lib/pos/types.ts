@@ -21,7 +21,7 @@ export interface PosTransaction {
 
 export interface PosListResponse {
   status: string;
-  data: PosTransaction[];
+  data: { listDataPenjualan: PosTransaction[] };
 }
 
 export interface PosRefreshResponse {

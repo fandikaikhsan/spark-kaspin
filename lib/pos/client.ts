@@ -111,22 +111,21 @@ async function getAccessToken(store: Store, forceRefresh = false): Promise<strin
   return refreshAccessToken(store, refreshToken);
 }
 
-async function authenticatedFetch(store: Store, path: string): Promise<Response> {
-  let token = await getAccessToken(store);
-  let response = await fetch(`${posBaseUrl()}${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
+async function authenticatedPost(store: Store, path: string, filters: Record<string, string>): Promise<Response> {
+  const url = `${posBaseUrl()}${path}`;
+  const body = JSON.stringify(filters);
+  const send = (token: string) => fetch(url, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body,
     cache: "no-store",
   });
-
-  if (response.status === 401) {
-    token = await getAccessToken(store, true);
-    response = await fetch(`${posBaseUrl()}${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
-  }
-
-  return response;
+  const response = await send(await getAccessToken(store));
+  return response.status === 401 ? send(await getAccessToken(store, true)) : response;
 }
 
 export async function fetchTransactionsForDate(
@@ -134,17 +133,21 @@ export async function fetchTransactionsForDate(
   date: string,
 ): Promise<PosTransaction[]> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Date must use YYYY-MM-DD");
-  const [year, month, day] = date.split("-");
-  const response = await authenticatedFetch(
-    store,
-    `/api/web/laporan/penjualan/list-data-penjualan/${year}/${month}/${day}`,
-  );
+  const response = await authenticatedPost(store, "/api/web/laporan/penjualan/filter-data-laporan-penjualan", {
+    dateStart: date,
+    dateEnd: date,
+    tipe: "Semua",
+    staff: "Semua",
+    metode: "Semua",
+    struk: "",
+  });
 
   if (!response.ok) throw new Error(`POS transaction request failed with HTTP ${response.status}`);
-  const payload = (await response.json()) as PosListResponse;
-  if (payload.status !== "success" || !Array.isArray(payload.data)) {
+  const payload = (await response.json()) as PosListResponse | null;
+  const transactions = payload?.data?.listDataPenjualan;
+  if (payload?.status !== "success" || !Array.isArray(transactions)) {
     throw new Error("POS transaction endpoint returned an unexpected response");
   }
 
-  return payload.data;
+  return transactions;
 }
