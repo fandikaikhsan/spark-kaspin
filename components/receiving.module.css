@@ -45,3 +45,14 @@
   .panel { padding:13px; }
   .add { width:100%; }
 }
+
+.panelHeading h2 { font-weight:650; }
+.row :is(.item,.quantity,.unit) { display:grid; grid-template-columns:43px minmax(0,1fr); align-items:center; gap:6px; }
+.row :is(.item,.quantity,.unit) > span { margin:0; font-weight:550; }
+.row .item { grid-template-columns:45px minmax(0,1fr); }
+.row .remove { margin-top:4px; }
+@media(max-width:759px) {
+ .meta { grid-template-columns:1fr; }
+ .row { grid-template-columns:32px minmax(0,1fr) 105px 28px; }
+ .row :is(.quantity,.unit) { grid-template-columns:40px minmax(0,1fr); gap:5px; }
+}

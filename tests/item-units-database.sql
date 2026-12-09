@@ -53,5 +53,22 @@ begin
   if exists(select 1 from units where item_id=b) then raise exception 'Unused delete left units'; end if;
   if has_function_privilege('anon','public.set_inventory_item_active(text,boolean)','execute') or has_table_privilege('authenticated','public.units','update') then raise exception 'Public catalogue write exposed'; end if;
 end $$;
+do $$
+declare egg_id text;
+begin
+  egg_id:=public.save_inventory_item(null,'{"id":"QA-UNIT-EGG","name":"QA Egg","baseUom":"pcs","cost":2500,"units":[{"name":"pcs","conversion":1,"isActive":true},{"name":"tray","conversion":30,"isActive":true},{"name":"ml","conversion":0.022222222222222223,"isActive":true}]}');
+  set constraints all immediate;
+  if not coalesce(abs(public.base_ingredient_factor(egg_id,'ml')*45-1)<0.000000001,false) then
+    raise exception 'An item-specific ml factor must resolve to pieces';
+  end if;
+  begin
+    set constraints all deferred;
+    perform public.save_inventory_item(null,'{"id":"QA-WRONG-VOLUME","name":"QA Wrong Volume","baseUom":"ml","cost":0,"units":[{"name":"ml","conversion":1,"isActive":true},{"name":"l","conversion":45,"isActive":true}]}');
+    set constraints all immediate;
+    raise exception 'Incorrect l to ml conversion accepted';
+  exception when check_violation then null;
+  end;
+end $$;
+select 'PASS: item-specific ml per piece and fixed litre-to-millilitre conversion';
 select 'PASS: cost, direct units, stable IDs, persistent locks, archive, receipt snapshots/retry, stale and cross-item guards, unused deletion and private grants';
 rollback;

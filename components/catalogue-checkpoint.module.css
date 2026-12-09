@@ -1,0 +1,3 @@
+.footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px 12px; margin-top:10px; }
+.footer p { margin:0 auto 0 0; color:var(--muted); font-size:.78rem; }
+.footer p[role=alert] { color:#a82d21; }

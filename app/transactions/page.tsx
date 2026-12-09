@@ -23,7 +23,7 @@ export default async function TransactionsPage({
   const store = stores.find((candidate) => candidate.id === parameters.store) || stores[0];
   const date = parameters.date || businessClock(store.timeZone).date;
   const page = Math.max(1, Number(parameters.page) || 1);
-  const pageSize = Math.min(50, Math.max(1, Number(parameters.pageSize) || 20));
+  const pageSize = Math.min(50, Math.max(1, Number(  parameters.pageSize) || 20));
   const data = await getTransactionsPage(store, date, stores, page, pageSize);
   return <TransactionsTable key={`${data.store.id}-${data.date}`} initialData={data} />;
 }

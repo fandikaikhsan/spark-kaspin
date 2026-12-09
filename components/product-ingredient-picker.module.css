@@ -1,0 +1,18 @@
+:global(.engineering-combo) input.selectedInput[role=combobox] { color: transparent; caret-color: var(--ink); }
+:global(.engineering-options).options > li { padding:5px 8px; line-height:1.25; }
+.optionTitle { display:flex; align-items:baseline; gap:8px; }
+.options .optionTitle > :is(strong,small), .options .optionDetail { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.options .optionTitle > small { margin-top:0; max-width:45%; }
+.options .optionDetail { margin-top:2px; }
+.selection {
+  position: absolute;
+  inset: 0 10px;
+  display: block;
+  align-content: center;
+  color: var(--ink);
+  font-size: .81rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}

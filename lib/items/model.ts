@@ -3,6 +3,7 @@ type StandardUnit = typeof BASE_UNITS[number];
 // Main units and pack names belong to an item, not to a global unit catalogue.
 export type BaseUnit = string;
 export type ItemUnit = { id?: string; name: string; conversion: number; isActive: boolean; isMain?: boolean; used?: boolean };
+export type ItemPurchaseReference = { supplier: string; unitName: string; quantity: number; price: number };
 
 export const BASE_UNIT_LABELS: Record<BaseUnit, string> = {
   g: "Grams (g)", kg: "Kilograms (kg)", ml: "Millilitres (ml)", l: "Litres (l)", pcs: "Pieces (pcs)",
@@ -12,6 +13,7 @@ export type ItemInput = {
   id?: string;
   supplier?: string;
   name: string;
+  categoryId?: string | null;
   baseUom: BaseUnit;
   purchasePrice: number;
   purchaseQuantity: number;
@@ -20,6 +22,8 @@ export type ItemInput = {
   cost?: number;
   units?: ItemUnit[];
   updatedAt?: string;
+  notes?: string;
+  purchasing?: ItemPurchaseReference[];
 };
 
 export type Item = ItemInput & { id: string; purchaseUnitId: string; updatedAt: string; isActive?: boolean; mainUnitLocked?: boolean; canDelete?: boolean };
@@ -28,19 +32,40 @@ export class ItemError extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
 
+/** All contextual unit relations are stored as a direct factor to the main unit. */
+export function unitConversion(amount:number,inverse=false):number {
+  if(!Number.isFinite(amount)||amount<=0)throw new ItemError("Unit conversion must be positive");
+  const factor=inverse?1/amount:amount;
+  if(!Number.isFinite(factor)||factor<1e-9||factor>1e12)throw new ItemError("Unit conversion is outside the supported range");
+  return factor;
+}
+
+export function purchaseReferenceCost(reference:ItemPurchaseReference,units:ItemUnit[]):number {
+  const unit=units.find(unit=>unit.name.toLowerCase()===reference.unitName.trim().toLowerCase());
+  if(!unit)throw new ItemError("Choose an item unit for the first purchasing row");
+  if(!Number.isFinite(reference.quantity)||reference.quantity<1e-9||reference.quantity>1e12)throw new ItemError("Enter a valid quantity for the first purchasing row");
+  if(!Number.isFinite(reference.price)||reference.price<0||reference.price>1e12)throw new ItemError("Enter a valid price for the first purchasing row");
+  const cost=reference.price/(reference.quantity*unitConversion(unit.conversion));
+  if(!Number.isFinite(cost)||cost>1e12)throw new ItemError("Cost must be no more than 1 trillion. Check the first purchasing row and its conversion.");
+  return cost;
+}
+
 const standardUnits: Record<string, { dimension: string; factor: number }> = {
   g: { dimension: "mass", factor: 1 }, kg: { dimension: "mass", factor: 1000 },
   ml: { dimension: "volume", factor: 1 }, l: { dimension: "volume", factor: 1000 },
   pcs: { dimension: "count", factor: 1 },
 };
 
-// null means a custom unit (bag/carton/etc.) whose size must be supplied explicitly.
-export function standardConversion(name: string, base: BaseUnit): number | null {
+// null means the factor must be supplied explicitly for this item.
+export function standardConversion(name: string, base: BaseUnit, allowItemSpecific = false): number | null {
   const unit = name.trim().toLowerCase();
   if (!BASE_UNITS.includes(unit as StandardUnit) || !standardUnits[base.trim().toLowerCase()]) return null;
   const from = standardUnits[unit];
   const to = standardUnits[base.trim().toLowerCase()];
-  if (from.dimension !== to.dimension) throw new ItemError(`${unit} cannot be converted to ${base}. Define an item-specific unit with a descriptive name.`);
+  if (from.dimension !== to.dimension) {
+    if (allowItemSpecific) return null;
+    throw new ItemError(`${unit} cannot be converted to ${base}. Define an item-specific unit with a descriptive name.`);
+  }
   return from.factor / to.factor;
 }
 
@@ -54,6 +79,12 @@ export function parseItemId(value: unknown): string {
 export function parseItemInput(value: unknown): ItemInput {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new ItemError("Item details are required");
   const input = value as Record<string, unknown>;
+  const categoryId = input.categoryId;
+  if (categoryId !== undefined && categoryId !== null &&
+      (typeof categoryId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(categoryId))) {
+    throw new ItemError("Choose an existing Item category");
+  }
+  const category = categoryId === undefined ? {} : { categoryId };
   if (input.id !== undefined && input.id !== null && typeof input.id !== "string") throw new ItemError("Item ID must be text");
   const id = typeof input.id === "string" && input.id.trim() ? parseItemId(input.id.trim()) : undefined;
   if (input.supplier !== undefined && input.supplier !== null && typeof input.supplier !== "string") throw new ItemError("Supplier must be text");
@@ -75,7 +106,7 @@ export function parseItemInput(value: unknown): ItemInput {
   }
   if (input.cost !== undefined || input.units !== undefined) {
     const baseUom = label("baseUom", "Main unit", 80);
-    const cost = number("cost", "Cost", true);
+    const enteredCost = number("cost", "Cost", true);
     if (!Array.isArray(input.units) || input.units.length < 1 || input.units.length > 100) throw new ItemError("Define between 1 and 100 units, including the main unit");
     const names = new Set<string>(), ids = new Set<string>();
     const units: ItemUnit[] = input.units.map((value) => {
@@ -90,17 +121,33 @@ export function parseItemInput(value: unknown): ItemInput {
       if (row.id !== undefined && (typeof row.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.id))) throw new ItemError("Invalid unit ID");
       if (row.id && ids.has(row.id as string)) throw new ItemError("Unit IDs must be unique");
       if (row.id) ids.add(row.id as string);
-      const expected = standardConversion(name, baseUom);
+      const expected = standardConversion(name, baseUom, true);
       if (expected !== null && row.conversion !== expected) throw new ItemError(`1 ${name} must equal ${expected} ${baseUom}`);
       return { ...(row.id ? { id: row.id as string } : {}), name, conversion: row.conversion, isActive: row.isActive };
     });
     const main = units.find(unit => unit.name.toLowerCase() === baseUom.toLowerCase());
     if (!main || main.conversion !== 1 || !main.isActive) throw new ItemError("The main unit must be active and equal 1");
     if (input.updatedAt !== undefined && (typeof input.updatedAt !== "string" || !Number.isFinite(Date.parse(input.updatedAt)))) throw new ItemError("Invalid item revision");
-    // Compatibility projection for existing recipes/receipts. Purchasing fields are no
-    // longer editable: cost and the units table are the authoritative inputs.
-    return { ...(id ? { id } : {}), supplier, name: label("name", "Item name", 200), baseUom,
+    if (input.notes !== undefined && (typeof input.notes !== "string" || input.notes.length>1000)) throw new ItemError("Notes must be text, no more than 1,000 characters");
+    let purchasing: ItemPurchaseReference[] | undefined;
+    if (input.purchasing !== undefined) {
+      if (!Array.isArray(input.purchasing) || input.purchasing.length>50) throw new ItemError("Add no more than 50 purchasing references");
+      purchasing=input.purchasing.map((value,index)=>{
+        if (!value || typeof value!=="object" || Array.isArray(value)) throw new ItemError("Invalid purchasing reference");
+        const row=value as Record<string,unknown>;
+        if (typeof row.supplier!=="string" || row.supplier.trim().length>1000) throw new ItemError("Supplier must be text, no more than 1,000 characters");
+        if (typeof row.unitName!=="string" || !units.some(unit=>unit.name.toLowerCase()===String(row.unitName).trim().toLowerCase())) throw new ItemError(`Choose an item unit for purchasing row ${index+1}`);
+        for (const key of ["quantity","price"] as const) if(typeof row[key]!=="number" || !Number.isFinite(row[key]) || row[key]>1e12 || row[key]<(key==="price"?0:1e-9)) throw new ItemError(`Enter a valid ${key} for purchasing row ${index+1}`);
+        return {supplier:row.supplier.trim(),unitName:row.unitName.trim(),quantity:row.quantity as number,price:row.price as number};
+      });
+    }
+    // Purchasing references provide the interim cost until actual purchasing is connected.
+    // Older clients/Products with no references retain their explicit cost.
+    const cost=purchasing?.length?purchaseReferenceCost(purchasing[0],units):enteredCost;
+    // Compatibility projection for existing recipes/receipts.
+    return { ...(id ? { id } : {}), ...category, supplier, name: label("name", "Item name", 200), baseUom,
       cost, units, ...(input.updatedAt ? { updatedAt: input.updatedAt as string } : {}),
+      ...(input.notes!==undefined?{notes:(input.notes as string).trim()}:{}), ...(purchasing!==undefined?{purchasing}:{}),
       purchasePrice: cost, purchaseQuantity: 1, purchaseUnitName: baseUom, purchaseConversion: 1 };
   }
   if (!BASE_UNITS.includes(input.baseUom as StandardUnit)) throw new ItemError("Choose a base unit: g, kg, ml, l, or pcs");
@@ -115,7 +162,7 @@ export function parseItemInput(value: unknown): ItemInput {
     }
   }
   return {
-    ...(id ? { id } : {}), supplier,
+    ...(id ? { id } : {}), ...category, supplier,
     name: label("name", "Item name", 200), baseUom,
     purchasePrice: number("purchasePrice", "Reference purchase price", true),
     purchaseQuantity: number("purchaseQuantity", "Purchase quantity"),

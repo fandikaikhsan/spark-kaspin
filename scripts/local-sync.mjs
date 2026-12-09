@@ -42,11 +42,15 @@ async function acquireLock() {
 async function mirror(sourceEnv, cursor, full) {
   const dataPath = path.join(directory, "latest-data.sql");
   const applyPath = path.join(directory, "latest-apply.sql");
-  await execDatabase(["psql", "--no-psqlrc", "--quiet", "--tuples-only", "--no-align", "--set", "ON_ERROR_STOP=1"], {
-    env: sourceEnv, input: sourceSnapshotSql(full ? null : cursor), stdoutFile: dataPath,
+  // Write inside the verified local container, then copy in bulk. Streaming each
+  // COPY row through Docker Desktop's stdout pipe is very slow on Windows.
+  const containerDataPath = "/tmp/spark-live-source.sql";
+  await execDatabase(["psql", "--no-psqlrc", "--quiet", "--tuples-only", "--no-align", "--set", "ON_ERROR_STOP=1", "--output", containerDataPath], {
+    env: sourceEnv, input: sourceSnapshotSql(full ? null : cursor),
     label: "Read-only production transaction snapshot",
   });
   if (stopped) return null;
+  await run(docker, ["cp", `supabase_db_spark-kaspin-local:${containerDataPath}`, dataPath], { label: "Copy source snapshot from local container" });
   await writeFile(applyPath, stagingSql());
   await pipeline(createReadStream(dataPath), createWriteStream(applyPath, { flags: "a" }));
   await appendFile(applyPath, applySnapshotSql(full));

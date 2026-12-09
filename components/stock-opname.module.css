@@ -99,3 +99,9 @@
 .previewShell { padding:20px; }
 .previewShell .progress { position:static; margin-bottom:15px; }
 @media(max-width:759px){.formPicker{align-items:stretch;flex-direction:column;gap:8px}.formPicker select{font-size:16px}.formPicker .refresh{align-self:flex-end;min-height:36px}.manyFields .rows{display:block}.dynamicSections{grid-template-columns:1fr}.previewShell{padding:14px}}
+
+.meta label,.formPicker label { display:grid; grid-template-columns:55px minmax(0,1fr); align-items:center; gap:8px; }
+.formPicker label { grid-template-columns:65px minmax(0,1fr); }
+.meta label > span,.formPicker label > span { font-weight:550; }
+.sectionHeading h2 { font-weight:650; }
+@media(max-width:759px) { .meta { grid-template-columns:1fr; } }

@@ -54,25 +54,25 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
           <h1>Masuk dashboard</h1>
         </div>
         <form className="login-form" onSubmit={submit}>
-          <label>
-            <span>Username</span>
-            <input
-              autoComplete="username"
-              required
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-            />
-          </label>
-          <label>
-            <span>Password</span>
-            <input
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </label>
+          <input
+            name="username"
+            aria-label="Username"
+            placeholder="Username"
+            autoComplete="username"
+            required
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+          />
+          <input
+            name="password"
+            aria-label="Password"
+            placeholder="Password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
           {error && <p className="login-error" role="alert">{error}</p>}
           <button type="submit" disabled={loading}>
             {loading ? "Signing in…" : "Masuk"}

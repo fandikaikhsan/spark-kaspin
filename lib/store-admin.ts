@@ -63,6 +63,7 @@ export async function createStore(input: StoreSettingsInput): Promise<void> {
       time_zone: input.timeZone,
       utc_offset: STORE_TIME_ZONES[input.timeZone],
       active: input.active,
+      restaurant_tax_rate: input.restaurantTaxRate ?? 0,
       is_default: existingStores.length === 0,
     })
     .select("id")
@@ -91,6 +92,7 @@ export async function updateStore(storeId: string, input: StoreSettingsInput): P
       time_zone: input.timeZone,
       utc_offset: STORE_TIME_ZONES[input.timeZone],
       active: input.active,
+      ...(input.restaurantTaxRate !== undefined ? { restaurant_tax_rate: input.restaurantTaxRate } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", storeId);

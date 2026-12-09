@@ -7,6 +7,8 @@ type ItemRow = {
   purchase_unit: { id: string; name: string; conversion: number };
   cost: number; is_active: boolean; used_at: string | null; main_unit_id: string;
   units: { id: string; name: string; conversion: number; is_active: boolean; used_at: string | null }[];
+  notes: string; purchasing: {supplier:string;unit_id:string;quantity:number;price:number;position:number}[];
+  category_id: string | null;
 };
 
 function databaseError(error: { code: string; message: string }): never {
@@ -26,17 +28,18 @@ export async function listItems(): Promise<Item[]> {
   // Do not silently truncate the catalog at Supabase's default 1,000-row limit.
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await getSupabaseAdmin().from("items")
-      .select("id,name,supplier,base_uom,purchase_price,purchase_qty,purchase_unit_id,updated_at,cost,is_active,used_at,main_unit_id,purchase_unit:units!items_purchase_unit_fk(id,name,conversion),units:units!units_item_id_fkey(id,name,conversion,is_active,used_at)")
+      .select("id,name,category_id,supplier,notes,base_uom,purchase_price,purchase_qty,purchase_unit_id,updated_at,cost,is_active,used_at,main_unit_id,purchase_unit:units!items_purchase_unit_fk(id,name,conversion),units:units!units_item_id_fkey(id,name,conversion,is_active,used_at),purchasing:item_purchase_references!item_purchase_references_item_id_fkey(supplier,unit_id,quantity,price,position)")
       .order("name").order("id").range(offset, offset + 999);
     if (error) databaseError(error);
     for (const row of (data || []) as unknown as ItemRow[]) {
       if (!row.purchase_unit) throw new ItemError(`Purchase unit is missing for ${row.name}`, 500);
       items.push({
-        id: row.id, name: row.name, supplier: row.supplier || "", baseUom: row.base_uom,
+        id: row.id, name: row.name, categoryId: row.category_id, supplier: row.supplier || "", baseUom: row.base_uom,
         purchasePrice: Number(row.purchase_price), purchaseQuantity: Number(row.purchase_qty),
         purchaseUnitId: row.purchase_unit_id, purchaseUnitName: row.purchase_unit.name,
         purchaseConversion: Number(row.purchase_unit.conversion), updatedAt: row.updated_at,
         cost: Number(row.cost), isActive: row.is_active, mainUnitLocked: Boolean(row.used_at), canDelete: !row.used_at,
+        notes:row.notes, purchasing:row.purchasing.sort((a,b)=>a.position-b.position).map(reference=>({supplier:reference.supplier,unitName:row.units.find(unit=>unit.id===reference.unit_id)?.name||"",quantity:Number(reference.quantity),price:Number(reference.price)})),
         units: row.units.map((unit): ItemUnit => ({ id: unit.id, name: unit.name, conversion: Number(unit.conversion), isActive: unit.is_active, isMain: unit.id === row.main_unit_id, used: Boolean(unit.used_at) }))
           .sort((a,b) => Number(Boolean(b.isMain)) - Number(Boolean(a.isMain)) || a.name.localeCompare(b.name)),
       });
@@ -51,7 +54,8 @@ export async function setItemActive(id: string, isActive: boolean): Promise<void
 }
 
 export async function saveItem(id: string | null, input: ItemInput): Promise<string> {
-  const { data, error } = await getSupabaseAdmin().rpc("save_inventory_item", { p_id: id, p_input: input });
+  const functionName = input.categoryId === undefined ? "save_inventory_item" : "save_inventory_item_with_category";
+  const { data, error } = await getSupabaseAdmin().rpc(functionName, { p_id: id, p_input: input });
   if (error) databaseError(error);
   return data as string;
 }

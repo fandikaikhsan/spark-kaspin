@@ -588,3 +588,16 @@ input[type="date"] {
   .engineering-remove { grid-column: 3; grid-row: 2; }
   .engineering-options { width: 100%; }
 }
+
+/* Compact labelled controls across dashboard settings and filters. */
+.settings-grid > label,.user-form-main > label,.login-form > label { display:grid; grid-template-columns:105px minmax(0,1fr); align-items:center; gap:9px; min-width:0; }
+.settings-grid label > span,.user-form-main label > span,.login-form label > span { margin:0; font-weight:550; }
+.settings-grid :is(input,select),.user-form-main :is(input,select) { min-width:0; padding:8px 10px; }
+.user-form-main { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.transaction-filters label { display:flex; align-items:center; gap:9px; }
+.transaction-filters label > span { flex-shrink:0; margin:0; font-weight:550; }
+.transaction-filters :is(input,select) { min-width:0; }
+@media(max-width:700px) {
+ .settings-grid,.user-form-main { grid-template-columns:1fr; }
+ .settings-grid > label,.user-form-main > label,.login-form > label { grid-template-columns:85px minmax(0,1fr); gap:8px; }
+}

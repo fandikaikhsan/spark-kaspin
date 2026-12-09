@@ -9,6 +9,8 @@ type StoreFormState = {
   name: string;
   timeZone: "Asia/Jakarta" | "Asia/Makassar";
   active: boolean;
+  taxEnabled: boolean;
+  taxRate: string;
   accessToken: string;
   refreshToken: string;
 };
@@ -17,6 +19,8 @@ const emptyStore: StoreFormState = {
   name: "",
   timeZone: "Asia/Jakarta",
   active: true,
+  taxEnabled: false,
+  taxRate: "10",
   accessToken: "",
   refreshToken: "",
 };
@@ -32,6 +36,8 @@ function StoreForm({
     name: store?.name || "",
     timeZone: store?.timeZone || "Asia/Jakarta",
     active: store?.active ?? true,
+    taxEnabled: Boolean(store?.restaurantTaxRate),
+    taxRate: String(store?.restaurantTaxRate || 10),
     accessToken: "",
     refreshToken: "",
   });
@@ -46,7 +52,7 @@ function StoreForm({
       const response = await fetch(store ? `/api/stores/${store.id}` : "/api/stores", {
         method: store ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, restaurantTaxRate: form.taxEnabled ? Number(form.taxRate) : 0 }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Could not save store");
@@ -123,6 +129,11 @@ function StoreForm({
       </div>
 
       <div className="store-form-actions">
+        <label className="active-toggle">
+          <input type="checkbox" checked={form.taxEnabled} onChange={event => setForm({ ...form, taxEnabled: event.target.checked })} />
+          <span>Restaurant tax applies</span>
+        </label>
+        {form.taxEnabled && <label className="active-toggle">Tax rate <input aria-label="Restaurant tax rate" type="number" required min="0.01" max="100" step="0.01" value={form.taxRate} onChange={event => setForm({ ...form, taxRate: event.target.value })} /> %</label>}
         <label className="active-toggle">
           <input
             type="checkbox"

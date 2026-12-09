@@ -46,7 +46,7 @@ COMMIT;\n`;
 }
 export function stagingSql() {
   return `CREATE TEMP TABLE mirror_meta (snapshot_at timestamptz NOT NULL);
-CREATE TEMP TABLE mirror_stores (LIKE public.stores);
+CREATE TEMP TABLE mirror_stores AS SELECT ${STORE_COLUMNS} FROM public.stores WITH NO DATA;
 CREATE TEMP TABLE mirror_transactions (LIKE public.pos_transactions);
 CREATE TEMP TABLE mirror_items (LIKE public.pos_transaction_items);
 CREATE TEMP TABLE mirror_audits (store_id uuid,business_date date,completed_at timestamptz,transaction_count integer,item_count integer,started_at timestamptz);\n`;
