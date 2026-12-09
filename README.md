@@ -1,6 +1,6 @@
 # Kaspin POS analytics
 
-A Next.js dashboard with an AWS Lambda ingestion worker. The worker fetches each active store every three seconds, refreshes its expired POS credentials, and stores normalized store-scoped data in Supabase. Telegram provides manual sync and status commands through a separate Lambda Function URL.
+A Next.js dashboard with an AWS Lambda ingestion worker. The worker fetches each active store every three seconds, refreshes its expired POS credentials, and stores normalized store-scoped data in Supabase. The same Lambda handles manual sync and status commands through its Telegram webhook URL.
 
 ## Architecture
 
@@ -10,12 +10,12 @@ EventBridge rule (once/minute)
         └─> every active store every REFRESH_TIME seconds
               └─> Supabase transactions + hourly view
 
-Telegram webhook ─> Telegram Lambda ─> immediate POS sync ─> Supabase
+Telegram webhook ─> polling Lambda Function URL ─> immediate POS sync ─> Supabase
 
 Browser ─> Vercel Next.js dashboard ─> Supabase hourly view
 ```
 
-EventBridge itself has one-minute precision. The scheduled Lambda remains active for most of each minute. Stores are fetched in parallel within each cycle, while requests for an individual store remain sequential. Reserved concurrency is `1`, preventing two scheduled workers from overlapping.
+EventBridge itself has one-minute precision. The scheduled invocation remains active for most of each minute. Stores are fetched in parallel within each cycle, while requests for an individual store remain sequential. The SAM template reserves two execution slots so a Telegram request can run during polling.
 
 ## Included
 
@@ -25,7 +25,7 @@ EventBridge itself has one-minute precision. The scheduled Lambda remains active
 - Store-scoped, idempotent transaction and item-line upserts
 - One audit summary per store per Lambda invocation, with 7-day success and 30-day failure retention
 - Three-second scheduled POS ingestion through AWS Lambda
-- Separate Telegram Lambda with `/stores`, `/sync`, and `/status`
+- Telegram `/stores`, `/sync`, and `/status` commands on the POS poller
 - Supabase RLS, revoked public grants, and hourly aggregation view
 - Responsive daily metrics and item-by-hour heatmap
 - Live kitchen-ticket receipt rail and paginated transaction history
@@ -122,15 +122,14 @@ Enter the values from `.env`, Supabase, and Telegram when SAM requests the templ
 
 The infrastructure in [`template.yaml`](template.yaml) creates:
 
-- One ARM64 polling Lambda with 128 MB memory, 58-second timeout, and reserved concurrency `1`
+- One ARM64 Lambda with 128 MB memory, a 58-second timeout, and reserved concurrency `2`
 - One EventBridge invocation per minute
-- One separate Telegram Lambda
 - Seven-day CloudWatch log retention and no retry pile-up for failed scheduled invocations
 - One public Lambda Function URL protected at the application layer by Telegram’s secret header and chat allow-list
 
 ## 4. Register the deployed Telegram webhook
 
-Get the generated Function URL:
+For a SAM-managed stack, get the generated Function URL:
 
 ```bash
 export TELEGRAM_WEBHOOK_URL="$(aws cloudformation describe-stacks \
@@ -138,6 +137,8 @@ export TELEGRAM_WEBHOOK_URL="$(aws cloudformation describe-stacks \
   --query "Stacks[0].Outputs[?OutputKey=='TelegramWebhookUrl'].OutputValue" \
   --output text)"
 ```
+
+For the existing manually deployed `spark-kaspin-pos-poller` in `us-east-2`, build its `worker.handler` ZIP with `pnpm aws:build:staffing` and update the existing function. Get the webhook endpoint from the poller's Function URL configuration. The EventBridge schedule and HTTP webhook share this function.
 
 Register it with Telegram:
 
@@ -150,7 +151,7 @@ curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" 
     '{url:$url, secret_token:$secret, allowed_updates:["message"]}')"
 ```
 
-For an existing database, apply [`20261209090000_pos_telegram_settings.sql`](supabase/migrations/20261209090000_pos_telegram_settings.sql) before deploying the updated dashboard and POS Telegram Lambda. Both use the same Supabase project for the access list.
+For an existing database, apply [`20261209090000_pos_telegram_settings.sql`](supabase/migrations/20261209090000_pos_telegram_settings.sql) before deploying the updated dashboard and POS poller. Both use the same Supabase project for the access list.
 
 Open **Settings → Telegram → Akses bot POS** as a dashboard admin. Save one numeric Telegram user ID per line. Users can send `/start` to the POS bot in a private chat to see their ID if access is missing. Saving the list replaces the legacy `TELEGRAM_ALLOWED_CHAT_ID` setting. An empty list disables POS commands for everyone.
 
@@ -161,7 +162,7 @@ Then test in a private chat with the POS bot:
 - `/sync` when there is only one store
 - `/sync <store-id> 2026-09-27` when there are multiple stores
 
-If `/start` and `/stores` both get no reply, check that the bot's registered webhook points to the POS Telegram Lambda and that its webhook secret matches. A reply to `/jadwal` comes from the separate staffing bot.
+If `/start` and `/stores` both get no reply, check that the POS bot's registered webhook points to the poller's Function URL and that its webhook secret matches. A reply to `/jadwal` comes from the separate staffing bot.
 
 ## 5. Vercel dashboard setup
 
@@ -277,9 +278,9 @@ Deployment uses `pnpm@10.17.1` and requires Node.js 22 or newer, as declared in 
 | `POS_TIME_ZONE` | AWS worker | Legacy default-store fallback; settings now store each branch timezone |
 | `SUPABASE_URL` | AWS and Vercel | Supabase project URL |
 | `SUPABASE_SECRET_KEY` | AWS and Vercel server | Private `sb_secret_…` server key |
-| `TELEGRAM_BOT_TOKEN` | Telegram Lambda | BotFather token |
-| `TELEGRAM_WEBHOOK_SECRET` | Telegram Lambda | Validates Telegram’s webhook header |
-| `TELEGRAM_ALLOWED_CHAT_ID` | Telegram Lambda | Optional legacy chat ID until the dashboard access list is first saved |
+| `TELEGRAM_BOT_TOKEN` | POS Lambda | BotFather token |
+| `TELEGRAM_WEBHOOK_SECRET` | POS Lambda | Validates Telegram’s webhook header |
+| `TELEGRAM_ALLOWED_CHAT_ID` | POS Lambda | Optional legacy chat ID until the dashboard access list is first saved |
 | `SETTINGS_ADMIN_USERNAME` | Vercel | Username protecting `/settings` and `/api/stores` |
 | `SETTINGS_ADMIN_PASSWORD` | Vercel | Long unique password for the bootstrap super-admin |
 | `AUTH_SESSION_SECRET` | Vercel | Signs 12-hour HTTP-only dashboard sessions |
@@ -323,7 +324,7 @@ Historical POS files are not part of this rollout. Their duplicate `20260927` pr
 The selected deployment serves `/api/telegram/staffing` on the existing Next.js dashboard.
 The existing `spark-kaspin-pos-poller` in `us-east-2` handles bounded notification retries; no extra Lambda or schedule is created.
 See [activation, deployment preparation and rollback](docs/staffing-dashboard-webhook.md).
-`pnpm aws:build:staffing` builds only the existing `worker.handler` ZIP. The generic two-function SAM template above describes an alternative, not the current manual Lambda deployment.
+`pnpm aws:build:staffing` builds the `worker.handler` ZIP for the existing manually deployed function. Use the SAM template for new stack-managed deployments.
 
 ### Staffing self-service update
 

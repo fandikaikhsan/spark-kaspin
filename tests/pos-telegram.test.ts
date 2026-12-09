@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handler } from "../aws/lambda/telegram";
+import { handler as worker } from "../aws/lambda/worker";
 
-const calls = vi.hoisted(() => ({ settings: vi.fn(), stores: vi.fn(), sync: vi.fn(), send: vi.fn() }));
+const calls = vi.hoisted(() => ({ settings: vi.fn(), stores: vi.fn(), sync: vi.fn(), send: vi.fn(), staffing: vi.fn(), scheduledSync: vi.fn() }));
 vi.mock("@/lib/pos/telegram-settings", () => ({ readPosTelegramSettings: calls.settings }));
 vi.mock("@/lib/stores", () => ({ listStores: calls.stores, businessDateForTimeZone: () => "2026-12-09" }));
-vi.mock("@/lib/sync", () => ({ syncPosDate: calls.sync }));
+vi.mock("@/lib/sync", () => ({ syncPosDate: calls.sync, syncStoreData: calls.scheduledSync }));
+vi.mock("@/lib/staffing/notifications", () => ({ flushStaffingNotifications: calls.staffing }));
 
 const firstUser = 8_123_456_789;
 const secondUser = 8_123_456_790;
@@ -88,5 +90,18 @@ describe("POS Telegram access", () => {
     expect((await handler(event("/sync"))).statusCode).toBe(200);
     expect(reply().text).toContain("POS sync failed");
     expect(reply().text).not.toContain("Internal credentials error");
+  });
+
+  it("routes a Function URL request without running scheduled POS or staffing work", async () => {
+    const context = { getRemainingTimeInMillis: vi.fn(() => 58_000) };
+    const requestContext = { http: { method: "POST" } };
+    expect(await worker({ ...event("/stores"), requestContext }, context)).toMatchObject({ statusCode: 200 });
+    expect(reply()).toMatchObject({ chat_id: firstUser, text: expect.stringContaining("Branch") });
+    expect(await worker({ ...event("/stores", firstUser, firstUser, "bad-secret"), requestContext }, context)).toMatchObject({ statusCode: 401 });
+    expect(await worker({ ...event("/stores"), requestContext: { http: { method: "GET" } } }, context)).toMatchObject({ statusCode: 405 });
+    expect(calls.settings).toHaveBeenCalledOnce();
+    expect(calls.staffing).not.toHaveBeenCalled();
+    expect(calls.scheduledSync).not.toHaveBeenCalled();
+    expect(context.getRemainingTimeInMillis).not.toHaveBeenCalled();
   });
 });

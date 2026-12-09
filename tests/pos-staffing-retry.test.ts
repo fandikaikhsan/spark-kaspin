@@ -15,7 +15,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 describe("existing POS schedule shares a bounded Staffing retry pass", () => {
   it("preserves successful POS results if Staffing retries fail", async () => {
     calls.retry.mockRejectedValue(new Error("staffing unavailable"));
-    expect((await handler({}, context())).stores[0]).toMatchObject({ successfulCycles: 1, transactionCount: 10 });
+    expect(await handler({}, context())).toMatchObject({ stores: [{ successfulCycles: 1, transactionCount: 10 }] });
     expect(calls.retry).toHaveBeenCalledWith({ budgetMs: 3000, maxMessages: 2 }); expect(calls.complete).toHaveBeenCalledOnce();
   });
   it("runs POS while retry work is in flight, but awaits the bounded retry before returning", async () => {

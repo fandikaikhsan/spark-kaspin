@@ -402,7 +402,7 @@ Form ini tidak menambahkan bot ke grup secara otomatis. Jika tombol Hubungkan gr
 
 **Arsitektur produksi yang dipilih:** webhook pada Next.js/Vercel, dengan retry notifikasi pada satu Lambda POS existing. Tidak menambah Lambda atau EventBridge schedule.
 
-Ikuti [runbook aktivasi dashboard webhook](staffing-dashboard-webhook.md). Target yang diverifikasi adalah Lambda `spark-kaspin-pos-poller` di `us-east-2`, handler `worker.handler`. Function ini dibuat tanpa kepemilikan CloudFormation yang ditemukan pada pemeriksaan; jangan menjalankan `staffing-template.yaml` atau template SAM dua fungsi sebagai update existing.
+Ikuti [runbook aktivasi dashboard webhook](staffing-dashboard-webhook.md). Target yang diverifikasi adalah Lambda `spark-kaspin-pos-poller` di `us-east-2`, handler `worker.handler`. Function ini dikelola langsung di Lambda. Gunakan template SAM untuk deployment baru yang dikelola CloudFormation.
 
 Langkah ringkas:
 

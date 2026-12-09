@@ -1,6 +1,7 @@
 import { flushStaffingNotifications } from "../../lib/staffing/notifications";
 import { refreshIntervalSeconds } from "../../lib/env";
 import { businessDateForTimeZone, listStores, type Store } from "../../lib/stores";
+import { handler as handleTelegram } from "./telegram";
 import {
   cleanupSyncRuns,
   completeSyncRun,
@@ -10,6 +11,10 @@ import {
 
 type LambdaContext = {
   getRemainingTimeInMillis(): number;
+};
+
+type WorkerEvent = Parameters<typeof handleTelegram>[0] & {
+  requestContext?: { http?: { method?: string } };
 };
 
 type StoreRunState = {
@@ -30,16 +35,24 @@ const sleep = (milliseconds: number) =>
  * EventBridge starts this Lambda once per minute. The invocation creates one
  * audit row per store, then performs short polling cycles for most of the minute.
  */
-export async function handler(event: unknown, context: LambdaContext) {
+export async function handler(event: WorkerEvent | null | undefined, context: LambdaContext) {
+  // Lambda supplies this context outside the request body for Function URL traffic.
+  if (event?.requestContext?.http) {
+    if (event.requestContext.http.method !== "POST") {
+      return { statusCode: 405, headers: { allow: "POST" }, body: "Method not allowed" };
+    }
+    return handleTelegram(event);
+  }
+
   // One bounded retry pass shares the existing minute tick. It cannot fail POS.
   const retry = flushStaffingNotifications({
     budgetMs: Math.min(3000, Math.max(0, context.getRemainingTimeInMillis() - 5000)), maxMessages: 2,
   }).catch(() => { console.error("Staffing notification retry failed; POS polling continues"); });
-  try { return await pollPos(event, context); }
+  try { return await pollPos(context); }
   finally { await retry; }
 }
 
-async function pollPos(_event: unknown, context: LambdaContext) {
+async function pollPos(context: LambdaContext) {
   const invocationStartedAt = new Date();
   const intervalMilliseconds = refreshIntervalSeconds() * 1_000;
   const stores = await listStores(true);

@@ -70,10 +70,13 @@ Resources:
       CodeUri: .
       Handler: aws/lambda/worker.handler
       Timeout: 58
-      ReservedConcurrentExecutions: 1
+      ReservedConcurrentExecutions: 2
       LoggingConfig:
         LogFormat: JSON
         LogGroup: !Ref PosPollingLogGroup
+      FunctionUrlConfig:
+        AuthType: NONE
+        InvokeMode: BUFFERED
       Events:
         EveryMinute:
           Type: Schedule
@@ -91,38 +94,10 @@ Resources:
         Sourcemap: false
         Target: es2022
 
-  TelegramLogGroup:
-    Type: AWS::Logs::LogGroup
-    Properties:
-      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-telegram"
-      RetentionInDays: 7
-
-  TelegramWebhookFunction:
-    Type: AWS::Serverless::Function
-    Properties:
-      FunctionName: !Sub "${AWS::StackName}-telegram"
-      CodeUri: .
-      Handler: aws/lambda/telegram.handler
-      Timeout: 60
-      LoggingConfig:
-        LogFormat: JSON
-        LogGroup: !Ref TelegramLogGroup
-      FunctionUrlConfig:
-        AuthType: NONE
-        InvokeMode: BUFFERED
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        EntryPoints:
-          - aws/lambda/telegram.ts
-        Minify: true
-        Sourcemap: false
-        Target: es2022
-
 Outputs:
   TelegramWebhookUrl:
     Description: Register this HTTPS URL with Telegram setWebhook.
-    Value: !GetAtt TelegramWebhookFunctionUrl.FunctionUrl
+    Value: !GetAtt PosPollingFunctionUrl.FunctionUrl
   PollingFunctionName:
     Description: Lambda function that polls the POS during each minute.
     Value: !Ref PosPollingFunction

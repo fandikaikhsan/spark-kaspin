@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { refreshIntervalSeconds } from "../../lib/env";
 import { readPosTelegramSettings } from "../../lib/pos/telegram-settings";
 import { businessDateForTimeZone, listStores, type Store } from "../../lib/stores";
@@ -93,10 +94,10 @@ async function commandReply(command: string, firstArgument?: string, secondArgum
 
 export async function handler(event: FunctionUrlEvent): Promise<FunctionUrlResponse> {
   const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
-  if (
-    !expectedSecret ||
-    header(event, "x-telegram-bot-api-secret-token") !== expectedSecret
-  ) {
+  const suppliedSecret = header(event, "x-telegram-bot-api-secret-token");
+  const expected = Buffer.from(expectedSecret ?? "");
+  const supplied = Buffer.from(suppliedSecret ?? "");
+  if (!expected.length || expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
     return response(401, { error: "Unauthorized" });
   }
 
