@@ -1,15 +1,35 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { averageOrderValue } from "@/lib/analytics/dashboard";
-import type { Store } from "@/lib/stores";
+import { listStores, type Store } from "@/lib/stores";
+import { NextRequest } from "next/server";
+import { GET } from "@/app/api/analytics/report/route";
 import type { ReportOrder } from "@/lib/analytics/sales-data";
 
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
+vi.mock("@/lib/stores", () => ({ listStores: vi.fn() }));
 vi.mock("@/lib/analytics/sales-data", () => ({ loadHours: vi.fn(), loadOrders: vi.fn(), loadLines: vi.fn() }));
 import { loadHours, loadOrders, loadLines } from "@/lib/analytics/sales-data";
 import { getDashboardReport } from "@/lib/analytics/report";
 
 const store: Store = { id: "palu", name: "Palu", timeZone: "Asia/Makassar", utcOffset: "+08:00", active: true, isDefault: true };
-afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.resetAllMocks(); });
+
+describe("dashboard report date defaults", () => {
+  it("uses the selected store's reporting date when the request omits the date", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-09T22:30:00Z")); // Dec 10 at 06:30 WITA and 05:30 WIB.
+    vi.stubEnv("SUPABASE_URL", "https://pos-test.example");
+    vi.stubEnv("SUPABASE_SECRET_KEY", "test-secret");
+    vi.mocked(listStores).mockResolvedValue([store]);
+    vi.mocked(loadHours).mockResolvedValue([]);
+    vi.mocked(loadOrders).mockResolvedValue([]);
+    vi.mocked(loadLines).mockResolvedValue([]);
+
+    const response = await GET(new NextRequest(`https://dashboard.example/api/analytics/report?store=${store.id}`));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ date: "2026-12-10", storeId: store.id });
+  });
+});
 
 describe("live seven-day KPI comparisons", () => {
   it("uses each day's same elapsed business time and a weighted AOV, including the after-midnight tail", async () => {

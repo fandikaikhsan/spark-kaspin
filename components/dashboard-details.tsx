@@ -3,6 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import type { DashboardReport } from "@/lib/analytics/types";
 import { businessHourIndex, trailingAverage, type ProductSales } from "@/lib/analytics/dashboard";
+import { storeZoneLabel } from "@/lib/store-timezone";
 import { SalesChart, dateLabel, hours, money, number, sum } from "./dashboard-charts";
 import styles from "./dashboard.module.css";
 
@@ -12,7 +13,7 @@ export function ItemHeatmap({ products, date, today, currentHour, timeZone }: { 
   const rows = products.slice(0, 10);
   const max = Math.max(1, ...rows.flatMap((product) => product.hours));
   return <section className={`${styles.panel} ${styles.heatPanel}`} aria-labelledby="activity-title">
-    <div className={styles.panelHeading}><div><h2 id="activity-title">Item activity</h2><p className={styles.caption}>Top 10 products by gross sales · cell intensity = units sold</p></div><span className={styles.caption}>{dateLabel(date)} · {timeZone === "Asia/Makassar" ? "WITA" : "WIB"}</span></div>
+    <div className={styles.panelHeading}><div><h2 id="activity-title">Item activity</h2><p className={styles.caption}>Top 10 products by gross sales · cell intensity = units sold</p></div><span className={styles.caption}>{dateLabel(date)} · {storeZoneLabel(timeZone)}</span></div>
     {rows.length ? <><div className={styles.heatScroll}><div className={styles.heatGrid}><span className={styles.heatCorner}>Product</span>{hours.map((hour) => <span className={styles.hour} key={hour}>{String(hour).padStart(2, "0")}</span>)}
       {rows.map((product, index) => <div className={styles.heatRow} key={product.code}><div className={styles.productName} title={product.name}><small>{index + 1}</small><span>{product.name}</span></div>
         {hours.map((hour) => {

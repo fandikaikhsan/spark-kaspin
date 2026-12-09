@@ -13,7 +13,8 @@ export const money = (value: number) => currency.format(value);
 export const shortMoney = (value: number) => value >= 1_000_000 ? `Rp${number.format(value / 1_000_000)} jt` : value >= 1000 ? `Rp${number.format(value / 1000)} rb` : money(value);
 export const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 export const hours = BUSINESS_HOURS;
-export const dateLabel = (date: string, options?: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", options || { day: "numeric", month: "short" }).format(new Date(`${date}T12:00:00Z`));
+export const dateLabel = (date: string, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) =>
+  new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
 type IconName = "chart" | "boxes" | "cart" | "book" | "people" | "settings" | "logout" | "pin" | "refresh" | "package" | "receipt" | "wallet" | "plus" | "chevronLeft" | "chevronRight";
 export function Icon({ name }: { name: IconName }) {
