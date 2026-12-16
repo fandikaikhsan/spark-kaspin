@@ -2,7 +2,55 @@
 
 Dokumen ini menjelaskan cara menerapkan migration Kitchen Display System (KDS) ke Core `spark-kaspin` dan mengelola akun dapur melalui **Supabase Dashboard**. Gunakan project Staging yang memiliki baseline POS setara untuk uji coba terlebih dahulu.
 
+Untuk KDS yang memakai username dan password Spark, ikuti [akses KDS melalui API Spark](#akses-kds-melalui-api-spark). Bagian bernomor di bawah membahas integrasi langsung melalui Supabase Auth.
+
 [Buka file migration `20261215000000_kds_realtime_status.sql`](../supabase/migrations/20261215000000_kds_realtime_status.sql).
+
+---
+
+## Akses KDS melalui API Spark
+
+Role `kitchen` memakai akun Spark di `app_users` dan session cookie yang dikeluarkan oleh `/api/auth/login`. Untuk jalur ini, jalankan [migration akses dashboard KDS](../supabase/migrations/20261216000000_kds_dashboard_access.sql) pada database POS yang digunakan server Spark, lalu deploy perubahan API. Migration tersebut juga memasang kolom status dan tabel riwayat bila diperlukan.
+
+Admin Spark membuat akun dengan `POST /api/users`. Ambil UUID cabang dari database target dengan `SELECT id, name FROM public.stores WHERE active ORDER BY name;`. Daftar kosong memberi akun nol cabang. Untuk mengganti daftar, kirim `storeIds` bersama `username`, `role`, dan `active` ke `PATCH /api/users/{id}`. Jika `storeIds` dihilangkan saat mengedit akun kitchen, daftar sebelumnya tetap digunakan.
+
+```json
+{
+  "username": "sarkopkitchen",
+  "password": "<PASSWORD_YANG_DIPILIH_ADMIN>",
+  "role": "kitchen",
+  "storeIds": ["<UUID_CABANG_1>", "<UUID_CABANG_2>"],
+  "active": true
+}
+```
+
+Klien memanggil `POST /api/auth/login` dengan JSON `username` dan `password`. Setelah login, kirim session cookie Spark pada permintaan berikutnya. Gunakan origin yang sama dengan API Spark atau proxy di backend aplikasi KDS. Klien dapat mengambil ulang daftar pesanan melalui API untuk memperbarui layar.
+
+| Metode dan endpoint | Parameter | Respons |
+| --- | --- | --- |
+| `GET /api/kds/stores` | Session kitchen | `{ stores }` berisi cabang aktif yang diberikan kepada akun, zona waktu, dan tanggal bisnis per cabang |
+| `GET /api/kds/orders` | `store_id`, opsional `business_date`, `limit`, `offset` | `{ store_id, business_date, orders }` dengan nomor struk, waktu transaksi, item, status, dan `done_at` |
+| `GET /api/kds/items/status` | `store_id`, `transaction_code`, `line_number`, opsional `limit`, `offset` | `{ events }` dengan riwayat status item terbaru terlebih dahulu |
+| `PATCH /api/kds/items/status` | JSON `store_id`, `transaction_code`, `line_number`, `expected_status`, `status` | Status item dan `done_at` setelah perubahan |
+| `POST /api/auth/logout` | Session kitchen | Menghapus session cookie |
+
+`business_date` memakai format `YYYY-MM-DD` dan secara default mengikuti tanggal di zona waktu cabang. `limit` default 50 dan maksimum 100. `offset` default 0. `receipt_number` berupa string agar angka struk panjang tetap utuh. Status yang diterima adalah `ongoing`, `pending`, `preparing`, `cooking`, `ready`, `done`, dan `cancelled`.
+
+Contoh body untuk `PATCH /api/kds/items/status`.
+
+```json
+{
+  "store_id": "<UUID_CABANG>",
+  "transaction_code": "<KODE_TRANSAKSI>",
+  "line_number": 0,
+  "expected_status": "preparing",
+  "status": "done"
+}
+```
+
+Kirim status yang terakhir dibaca sebagai `expected_status`. Jika item sudah berubah ke status lain, API mengembalikan `409` agar klien membaca ulang pesanan. Mengirim ulang perubahan ke status yang sudah tersimpan menghasilkan respons yang sama tanpa menambah riwayat. Perubahan ke `done` mengisi `done_at`. Perubahan berikutnya ke status lain mengosongkannya.
+
+API mengembalikan `401` jika sesi tidak valid, `403` untuk role atau cabang di luar cakupan, dan `404` jika item yang akan diubah tidak ditemukan. Untuk mencabut akses, nonaktifkan akun atau keluarkan cabang dari `storeIds`.
 
 ---
 

@@ -6,7 +6,7 @@ import type { ManagedUser } from "@/lib/users";
 type UserFormState = {
   username: string;
   password: string;
-  role: "admin" | "manager";
+  role: ManagedUser["role"];
   active: boolean;
 };
 
@@ -86,6 +86,7 @@ export function UserForm({
           <select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value as UserFormState["role"] })} aria-label="Role">
             <option value="admin">Admin</option>
             <option value="manager">Staffing manager</option>
+            {user?.role === "kitchen" && <option value="kitchen">Kitchen</option>}
           </select>
         </label>
       </div>

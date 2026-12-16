@@ -13,7 +13,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const session = await verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value);
   return (
     <html lang="en">
-      <body>{session && <AppNavbar account={{ username: session.username, role: session.role }} />}{children}</body>
+      <body>{session && session.role !== "kitchen" && <AppNavbar account={{ username: session.username, role: session.role }} />}{children}</body>
     </html>
   );
 }

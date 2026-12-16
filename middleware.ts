@@ -16,6 +16,7 @@ export async function middleware(request: NextRequest) {
   if (session) {
     if (allowedPath(session.role, request.nextUrl.pathname)) return NextResponse.next();
     if (request.nextUrl.pathname.startsWith("/api/")) return Response.json({ error: "Access denied" }, { status: 403 });
+    if (session.role === "kitchen") return new Response("Access denied", { status: 403 });
     return NextResponse.redirect(new URL("/staffing", request.url));
   }
   if (request.nextUrl.pathname.startsWith("/api/")) return Response.json({ error: "Authentication required" }, { status: 401 });

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react
 import { LogoutButton } from "@/components/logout-button";
 import { navigationAllowed, type NavigationAccount, type NavigationNotifications } from "@/lib/navigation";
 
-const roleLabels = { super_admin: "Super admin", admin: "Admin", manager: "Manager" };
+const roleLabels = { super_admin: "Super admin", admin: "Admin", manager: "Manager", kitchen: "Kitchen" };
 
 export function AppNavbar({
   account,
