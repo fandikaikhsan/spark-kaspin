@@ -8,13 +8,14 @@ import {canLeaveCatalogueEditor,useCatalogueCheckpoint} from "./catalogue-checkp
 import {ProductIngredientPicker} from "./product-ingredient-picker";
 import {decimal,inspectField,numericText,useEditorErrors,type FieldErrors} from "./catalogue-editor-fields";
 import {parseMenuId,parseMenuInput,menuMetrics,CHANNELS,MENU_TYPES,MENU_TYPE_LABELS,type MenuCatalog,type MenuEntry,type MenuInput,type MenuType,type Category} from "@/lib/menu/model";
+import {itemUnits} from "@/lib/items/model";
 import styles from "./items.module.css";
 import css from "./menus.module.css";
 
 export function MenuForm({existing,duplicate,catalog,storeId,busy,onCancel,onSave,onCategory,onDuplicate,onArchive,onDelete}:{existing:MenuEntry|null;duplicate:MenuEntry|null;catalog:MenuCatalog;storeId:string;busy:boolean;onCancel:()=>void;onSave:(input:MenuInput,pricingStore:string|undefined,onSaved:()=>void)=>Promise<void>;onCategory:(category:Category)=>void;onDuplicate:()=>void;onArchive:()=>void;onDelete:()=>void}){
  const source=existing||duplicate,formId=useId(),fields=useEditorErrors();
  const [name,setName]=useState(source?source.name+(duplicate?" (copy)":""):""),[id,setId]=useState(existing?.id||""),[type,setType]=useState<MenuType>(source?.type||"menu"),[parent,setParent]=useState(source?.parentMenuId||""),[category,setCategory]=useState(source?.categoryId||"");
- const [productId,setProduct]=useState(source?.productId||""),[quantity,setQuantity]=useState(source?numericText(source.quantity):"1"),[uom,setUom]=useState(source?.uom||""),[notes,setNotes]=useState(source?.notes||"");
+ const [selection,setSelection]=useState(source?.itemId?"item:"+source.itemId:source?.productId?"product:"+source.productId:""),[quantity,setQuantity]=useState(source?numericText(source.quantity):"1"),[uom,setUom]=useState(source?.uom||""),[notes,setNotes]=useState(source?.notes||"");
  const [pricingStore,setPricingStore]=useState(storeId);
  const [dirtyStore,setDirtyStore]=useState("");
  const checkpointId=formId+"-pricing-checkpoint";
@@ -25,22 +26,30 @@ export function MenuForm({existing,duplicate,catalog,storeId,busy,onCancel,onSav
   ...offer,price:offer.price===null?"":numericText(offer.price),externalCode:duplicate?undefined:offer.externalCode||"",
  })):[]);
  const [categoryName,setCategoryName]=useState(""),[creatingCategory,setCreatingCategory]=useState(false),[categoryBusy,setCategoryBusy]=useState(false),[error,setError]=useState<string|null>(null);
- const product=catalog.products.find(product=>product.id===productId);
- const productOptions=catalog.products.filter(product=>product.isActive||product.id===source?.productId).map(product=>({id:product.id,name:product.name,typeLabel:product.isActive?"Product":"Product (archived)",code:product.id,unit:product.baseUom}));
+ const itemId=selection.startsWith("item:")?selection.slice(5):undefined;
+ const productId=selection.startsWith("product:")?selection.slice(8):undefined;
+ const item=catalog.items.find(row=>row.id===itemId);
+ const product=item??catalog.products.find(row=>row.id===productId);
+ const units=item?itemUnits(item):product?.units??[];
+ const unchangedLink=Boolean(existing&&existing.itemId===itemId&&existing.productId===productId);
+ const productOptions=[
+  ...catalog.items.filter(row=>row.isActive!==false||row.id===source?.itemId).map(row=>({id:"item:"+row.id,name:row.name,typeLabel:row.isActive===false?"Item (archived)":"Item",code:row.id,unit:row.baseUom})),
+  ...catalog.products.filter(row=>row.isActive||row.id===source?.productId).map(row=>({id:"product:"+row.id,name:row.name,typeLabel:row.isActive?"Product":"Product (archived)",code:row.id,unit:row.baseUom})),
+ ].sort((a,b)=>a.name.localeCompare(b.name)||a.typeLabel.localeCompare(b.typeLabel));
  const parentOptions=catalog.menus.filter(menu=>menu.type==="menu"&&menu.id!==existing?.id&&(menu.isActive||menu.id===source?.parentMenuId));
  const recipeCost=useMemo(()=>{
-  try{return menuMetrics({productId,quantity:decimal(quantity,"Product quantity"),uom,sellingPrice:0},catalog).cost;}
+  try{return menuMetrics({productId,itemId,quantity:decimal(quantity,"Quantity per sale"),uom,sellingPrice:0},catalog).cost;}
   catch{return null;}
- },[productId,quantity,uom,catalog]);
+ },[productId,itemId,quantity,uom,catalog]);
  function chooseProduct(id:string){
-  setProduct(id);
-  setUom(catalog.products.find(product=>product.id===id)?.baseUom||"");
+  setSelection(id);
+  setUom(productOptions.find(option=>option.id===id)?.unit||"");
   setError(null);fields.clear();
  }
  function chooseParent(id:string){
   setParent(id);
   const main=catalog.menus.find(menu=>menu.id===id);
-  if(main&&!productId){setProduct(main.productId);setUom(main.uom);setQuantity(numericText(main.quantity));}
+  if(main&&!selection){setSelection(main.itemId?"item:"+main.itemId:"product:"+main.productId);setUom(main.uom);setQuantity(numericText(main.quantity));}
  }
  function updateOffer(offer:OfferDraft){
   setDirtyStore(offer.storeId);
@@ -80,11 +89,11 @@ export function MenuForm({existing,duplicate,catalog,storeId,busy,onCancel,onSav
   });
   if(type==="variant"&&!parentOptions.some(menu=>menu.id===parent))errors["Parent Menu"]="Select a parent Menu for this variant.";
   if(existing&&type!=="menu"&&catalog.menus.some(menu=>menu.parentMenuId===existing.id))errors["Menu type"]="Reassign this Menu's variants before changing its type.";
-  if(!product)errors["Linked Product"]="Choose an existing Product.";
-  else if(!product.isActive&&productId!==existing?.productId)errors["Linked Product"]="Choose an active Product.";
+  if(!product)errors["Linked Product or Item"]="Choose an existing Product or Item.";
+  else if(product.isActive===false&&!unchangedLink)errors["Linked Product or Item"]="Choose an active Product or Item.";
   inspectField(errors,"Product quantity per sale",()=>decimal(quantity,"Product quantity per sale"));
-  if(product&&!product.units.some(unit=>unit.name===uom&&(unit.isActive||(productId===existing?.productId&&uom===existing.uom))))errors["Product unit"]="Choose a unit defined on the selected Product.";
-  if(product&&recipeCost===null&&!errors["Product quantity per sale"]&&!errors["Product unit"])errors["Linked Product"]="Check the selected Product's recipe before saving.";
+  if(product&&!units.some(unit=>unit.name===uom&&(unit.isActive||(unchangedLink&&uom===existing?.uom))))errors["Product unit"]="Choose a unit defined on the selected Product or Item.";
+  if(product&&recipeCost===null&&!errors["Product quantity per sale"]&&!errors["Product unit"])errors["Linked Product or Item"]="Check the selected Product or Item before saving.";
   const submission=offers.slice();
   const submissionId=id.trim()||crypto.randomUUID();
   const codeFor=(offer:OfferDraft)=>(offer.externalCode??(offer.channel==="in_store"?submissionId:"")).trim();
@@ -133,7 +142,7 @@ export function MenuForm({existing,duplicate,catalog,storeId,busy,onCancel,onSav
    const pricingStoreId=offerings.some(offer=>offer.storeId===pricingStore)?pricingStore:undefined;
    const taxRates=pricingStoreId?{[pricingStoreId]:selectedStore?.restaurantTaxRate??0}:{};
    const input=parseMenuInput({
-    id:submissionId,name,type,parentMenuId:type==="variant"?parent:null,categoryId:category||null,productId,
+    id:submissionId,name,type,parentMenuId:type==="variant"?parent:null,categoryId:category||null,productId,itemId,
     quantity:decimal(quantity,"Product quantity per sale"),uom,sellingPrice:existing?.sellingPrice??0,
     notes,updatedAt:existing?.updatedAt,productUpdatedAt:product?.updatedAt,offerings,taxRates,pricingStoreId,
    });
@@ -163,12 +172,12 @@ export function MenuForm({existing,duplicate,catalog,storeId,busy,onCancel,onSav
      {creatingCategory&&<div className={css.categoryCreate}><input aria-label="New category name" maxLength={200} placeholder="Category name" value={categoryName} onChange={event=>setCategoryName(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();if(categoryName.trim())void createCategory();}}}/><button type="button" className={styles.secondary} disabled={!categoryName.trim()} onClick={()=>void createCategory()}>Add</button><button type="button" className={styles.removeButton} aria-label="Cancel category creation" onClick={()=>setCreatingCategory(false)}>×</button></div>}
     </div></div>
    </div></section>
-   <section className={styles.panel} aria-label="Linked Product"><div className={styles.sectionHeading}><h2>Product</h2>{product&&<Link className={css.productLink} href="/products" target="_blank" rel="noreferrer">Open Products ↗</Link>}</div><div className={styles.detailFields}>
-    <div className={styles.field}><div className={styles.fieldLabel}><span>Product</span><Help label="Product">Each Menu links to one Product. Edit its recipe in Products.</Help></div><ProductIngredientPicker label="Linked Product" invalid={Boolean(fields.errors["Linked Product"])} error={fields.errors["Linked Product"]} value={productId} options={productOptions} onChange={chooseProduct} placeholder="Search Products…"/></div>
-    <div className={styles.field}><div className={styles.fieldLabel}><label htmlFor={formId+"-quantity"}>Qty per Sale</label><Help label="Product per sale">Product quantity consumed for one Menu unit sold.</Help></div><div className={css.quantityRow}><input id={formId+"-quantity"} aria-label="Product quantity per sale" {...fields.props("Product quantity per sale")} required type="text" inputMode="decimal" value={quantity} onChange={event=>setQuantity(event.target.value)}/><select aria-label="Product unit" {...fields.props("Product unit")} required value={uom} onChange={event=>setUom(event.target.value)}><option value="" disabled>Unit</option>{product?.units.filter(unit=>unit.isActive||unit.name===source?.uom).map(unit=><option key={unit.id||unit.name} value={unit.name}>{unit.name}{!unit.isActive?" (archived)":""}</option>)}</select></div></div>
+   <section className={styles.panel} aria-label="Linked Product or Item"><div className={styles.sectionHeading}><h2>Product or Item</h2>{product&&<Link className={css.productLink} href={item?"/items":"/products"} target="_blank" rel="noreferrer">Open {item?"Items":"Products"} ↗</Link>}</div><div className={styles.detailFields}>
+    <div className={styles.field}><div className={styles.fieldLabel}><span>Selection</span><Help label="Product or Item">Link a recipe Product or an Item sold directly.</Help></div><ProductIngredientPicker label="Linked Product or Item" invalid={Boolean(fields.errors["Linked Product or Item"])} error={fields.errors["Linked Product or Item"]} value={selection} options={productOptions} onChange={chooseProduct} placeholder="Search Products or Items…"/></div>
+    <div className={styles.field}><div className={styles.fieldLabel}><label htmlFor={formId+"-quantity"}>Qty per Sale</label><Help label="Product per sale">Quantity consumed for one Menu unit sold.</Help></div><div className={css.quantityRow}><input id={formId+"-quantity"} aria-label="Product quantity per sale" {...fields.props("Product quantity per sale")} required type="text" inputMode="decimal" value={quantity} onChange={event=>setQuantity(event.target.value)}/><select aria-label="Product unit" {...fields.props("Product unit")} required value={uom} onChange={event=>setUom(event.target.value)}><option value="" disabled>Unit</option>{units.filter(unit=>unit.isActive||unit.name===source?.uom).map(unit=><option key={unit.id||unit.name} value={unit.name}>{unit.name}{!unit.isActive?" (archived)":""}</option>)}</select></div></div>
    </div></section>
   </div>
-  <MenuChannelPricing key={pricingRevision} stores={catalog.stores} offers={offers} recipeCost={recipeCost} menuId={existing?.id} defaultPosId={id.trim()}
+  <MenuChannelPricing key={pricingRevision} stores={catalog.stores} offers={offers} recipeCost={recipeCost} costLabel={item?"Item Cost":"Recipe Cost"} menuId={existing?.id} defaultPosId={id.trim()}
    storeId={pricingStore} onChange={updateOffer} errors={channelErrors}
    onSelect={selectPricing} onDiscard={discardPricing} checkpointId={checkpointId} dirty={Boolean(dirtyStore)} blocked={checkpoint.blocked}/>
   {existing&&<CatalogueUsedIn kind="menu" id={existing.id}/>}

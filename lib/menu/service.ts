@@ -1,5 +1,5 @@
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
-import {ItemError} from "@/lib/items/model";
+import {ItemError,itemUnits} from "@/lib/items/model";
 import {loadCatalog} from "@/lib/catalogue-products/service";
 import {listCategories} from "@/lib/products/service";
 import {listStores} from "@/lib/stores";
@@ -13,15 +13,17 @@ function databaseError(error:{code:string;message:string}):never {
  if(["23514","22023"].includes(error.code))throw new ItemError(error.message);
  throw new ItemError("Could not load or save Menu: "+error.message,500);
 }
-type Row={id:string;name:string;type:MenuEntry["type"];parent_menu_id:string|null;category_id:string|null;product_id:string;product_unit_id:string;quantity:number;selling_price:number;notes:string;is_active:boolean;used_at:string|null;updated_at:string;offerings:{store_id:string;channel:Offering["channel"];price:number|null;is_available:boolean;external_code:string|null}[]};
+type Row={id:string;name:string;type:MenuEntry["type"];parent_menu_id:string|null;category_id:string|null;product_id:string|null;product_unit_id:string|null;item_id:string|null;item_unit_id:string|null;quantity:number;selling_price:number;notes:string;is_active:boolean;used_at:string|null;updated_at:string;offerings:{store_id:string;channel:Offering["channel"];price:number|null;is_available:boolean;external_code:string|null}[]};
 export async function loadMenuCatalog():Promise<MenuCatalog>{
  const [catalog,categories,stores]=await Promise.all([loadCatalog(),listCategories(),listStores()]);
  const menus:MenuEntry[]=[];
  for(let offset=0;;offset+=500){
-  const {data,error}=await getSupabaseAdmin().from("menu_entries").select("id,name,type,parent_menu_id,category_id,product_id,product_unit_id,quantity,selling_price,notes,is_active,used_at,updated_at,offerings:menu_offerings!menu_offerings_menu_id_fkey(store_id,channel,price,is_available,external_code)").order("name").order("id").range(offset,offset+499);
+  const {data,error}=await getSupabaseAdmin().from("menu_entries").select("id,name,type,parent_menu_id,category_id,product_id,product_unit_id,item_id,item_unit_id,quantity,selling_price,notes,is_active,used_at,updated_at,offerings:menu_offerings!menu_offerings_menu_id_fkey(store_id,channel,price,is_available,external_code)").order("name").order("id").range(offset,offset+499);
   if(error)databaseError(error);
   for(const row of (data||[]) as unknown as Row[]){const product=catalog.products.find(product=>product.id===row.product_id);
-   menus.push({id:row.id,name:row.name,type:row.type,parentMenuId:row.parent_menu_id,categoryId:row.category_id,productId:row.product_id,uom:product?.units.find(unit=>unit.id===row.product_unit_id)?.name||"",quantity:Number(row.quantity),sellingPrice:Number(row.selling_price),notes:row.notes,isActive:row.is_active,canDelete:!row.used_at,updatedAt:row.updated_at,offerings:row.offerings.map(offer=>({storeId:offer.store_id,channel:offer.channel,price:offer.price===null?null:Number(offer.price),isAvailable:offer.is_available,externalCode:offer.external_code})).sort((a,b)=>a.storeId.localeCompare(b.storeId)||a.channel.localeCompare(b.channel))});
+   const item=catalog.items.find(item=>item.id===row.item_id);
+   const uom=item?itemUnits(item).find(unit=>unit.id===row.item_unit_id)?.name:product?.units.find(unit=>unit.id===row.product_unit_id)?.name;
+   menus.push({id:row.id,name:row.name,type:row.type,parentMenuId:row.parent_menu_id,categoryId:row.category_id,...(row.item_id?{itemId:row.item_id}:{productId:row.product_id??undefined}),uom:uom||"",quantity:Number(row.quantity),sellingPrice:Number(row.selling_price),notes:row.notes,isActive:row.is_active,canDelete:!row.used_at,updatedAt:row.updated_at,offerings:row.offerings.map(offer=>({storeId:offer.store_id,channel:offer.channel,price:offer.price===null?null:Number(offer.price),isAvailable:offer.is_available,externalCode:offer.external_code})).sort((a,b)=>a.storeId.localeCompare(b.storeId)||a.channel.localeCompare(b.channel))});
   }
   if(!data||data.length<500)break;
  }

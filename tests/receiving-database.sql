@@ -2,6 +2,7 @@
 begin;
 do $$
 declare v_store uuid; v_id uuid:=gen_random_uuid(); v_bad uuid:=gen_random_uuid(); v_lines jsonb; v_result jsonb;
+  v_priced uuid:=gen_random_uuid(); v_optional uuid:=gen_random_uuid(); v_priced_lines jsonb; v_reference text;
   v_revision timestamptz; v_before bigint; v_received timestamptz;
 begin
   select id into v_store from public.stores where active order by is_default desc,id limit 1;
@@ -20,6 +21,45 @@ begin
   select received_at into v_received from public.receivings where id=v_id;
   if v_received is null then raise exception 'Server receipt time missing'; end if;
   if (select count(*) from public.stock_opnames)<>v_before then raise exception 'Physical counts were overwritten'; end if;
+  v_priced_lines:=jsonb_set(jsonb_set(v_lines,'{0,lineTotal}','138000'),'{1,lineTotal}','15000');
+  v_result:=public.submit_priced_receiving(v_priced,v_store,'Andi Salsa','qa-receiving',v_priced_lines,'Pemasok Palu',20000,'/9j/Af/Z','/9j/Av/Z',null,10000);
+  v_reference:=v_result->>'referenceNumber';
+  if v_result->>'replayed'<>'false'
+    or v_reference is null
+    or (select count(*) from public.receiving_photos where receiving_id=v_priced)<>2
+    or (select sum(line_total) from public.receiving_lines where receiving_id=v_priced)<>153000
+    or (select tax_amount from public.receivings where id=v_priced) is distinct from 10000
+    or (select shipping_amount from public.receivings where id=v_priced)<>20000 then
+    raise exception 'Receipt details were not saved together';
+  end if;
+  v_result:=public.submit_priced_receiving(v_priced,v_store,'Andi Salsa','qa-receiving',v_priced_lines,'Pemasok Palu',20000,'/9j/Af/Z','/9j/Av/Z',null,10000);
+  if v_result->>'replayed'<>'true' or v_result->>'referenceNumber' is distinct from v_reference then raise exception 'Receipt details replay failed'; end if;
+  begin
+    perform public.submit_priced_receiving(v_priced,v_store,'Andi Salsa','qa-receiving',v_priced_lines,'Pemasok Palu',20000,'/9j/Af/Z','/9j/Av/Z',null,11000);
+    raise exception 'Conflicting receiving tax replay accepted';
+  exception when unique_violation then null; end;
+  v_result:=public.submit_priced_receiving(v_optional,v_store,'Andi Salsa','qa-receiving',v_priced_lines,null,null,'/9j/Af/Z','/9j/Av/Z',' Barang datang sore. ');
+  if v_result->>'referenceNumber' is null or v_result->>'referenceNumber'=v_reference
+    or not exists(select 1 from public.receivings where id=v_optional and supplier is null and shipping_amount is null and note='Barang datang sore.') then
+    raise exception 'Optional purchase details or unique reference failed';
+  end if;
+  v_result:=public.submit_priced_receiving(v_optional,v_store,'Andi Salsa','qa-receiving',v_priced_lines,' ',null,'/9j/Af/Z','/9j/Av/Z','Barang datang sore.');
+  if v_result->>'replayed'<>'true' then raise exception 'Receipt without supplier or shipping failed to replay'; end if;
+  begin
+    perform public.submit_priced_receiving(v_optional,v_store,'Andi Salsa','qa-receiving',v_priced_lines,null,null,'/9j/Af/Z','/9j/Av/Z','Different note');
+    raise exception 'Conflicting receiving note replay accepted';
+  exception when unique_violation then null; end;
+  begin
+    perform public.submit_priced_receiving(v_priced,v_store,'Andi Salsa','qa-receiving',v_priced_lines,'Pemasok Palu',21000,'/9j/Af/Z','/9j/Av/Z');
+    raise exception 'Conflicting receipt details replay accepted';
+  exception when unique_violation then null; end;
+  begin
+    perform public.submit_priced_receiving(v_bad,v_store,'Andi Salsa','qa-receiving',v_lines,'Pemasok Palu',20000,'/9j/Af/Z','/9j/Av/Z');
+    raise exception 'Missing receipt line amounts accepted';
+  exception when check_violation then null; end;
+  if exists(select 1 from public.receivings where id=v_bad) or has_table_privilege('anon','public.receiving_photos','select') then
+    raise exception 'Partial receipt or public photo access';
+  end if;
   v_result:=public.submit_receiving(v_id,v_store,'Andi Salsa','qa-receiving',v_lines);
   if v_result->>'replayed'<>'true' then raise exception 'Retry created another delivery'; end if;
   begin

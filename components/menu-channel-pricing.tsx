@@ -17,7 +17,7 @@ const percent=new Intl.NumberFormat("id-ID",{maximumFractionDigits:2});
 const targets=[["margin","Margin","Rp"],["percentage","Margin %","%"],["price","Pre-tax Price","Rp"],["taxed","Taxed Price","Rp"]] as const;
 
 type Props={
- stores:Store[]; offers:OfferDraft[]; recipeCost:number|null; menuId?:string; defaultPosId:string;
+ stores:Store[]; offers:OfferDraft[]; recipeCost:number|null; costLabel:string; menuId?:string; defaultPosId:string;
  onChange:(offer:OfferDraft)=>void; onSelect:(store:string)=>void;
  onDiscard:()=>void; storeId:string; errors:Record<string,string>;
  checkpointId:string; dirty:boolean; blocked:boolean;
@@ -25,7 +25,7 @@ type Props={
 
 export function channelKey(store:string,channel:Channel){return store+":"+channel;}
 
-export function MenuChannelPricing({stores,offers,recipeCost,menuId,defaultPosId,onChange,onSelect,onDiscard,storeId,errors,checkpointId,dirty,blocked}:Props){
+export function MenuChannelPricing({stores,offers,recipeCost,costLabel,menuId,defaultPosId,onChange,onSelect,onDiscard,storeId,errors,checkpointId,dirty,blocked}:Props){
  const activeStore=useSearchParams().get("store");
  const store=stores.find(row=>row.id===storeId);
  const taxRate=store?.restaurantTaxRate??0;
@@ -44,7 +44,7 @@ export function MenuChannelPricing({stores,offers,recipeCost,menuId,defaultPosId
   </div>
   {store?<div key={storeId} className={css.channelFields}>
    <div className={css.storePricingGrid}>
-    <InStoreFields offer={inStore} activeStore={store.active} recipeCost={recipeCost} taxRate={taxRate} defaultPosId={defaultPosId} onChange={onChange} error={errors[channelKey(storeId,"in_store")]} codeError={errors.posCode}/>
+    <InStoreFields offer={inStore} activeStore={store.active} recipeCost={recipeCost} costLabel={costLabel} taxRate={taxRate} defaultPosId={defaultPosId} onChange={onChange} error={errors[channelKey(storeId,"in_store")]} codeError={errors.posCode}/>
     <section className={css.channelCard+" "+css.onlineChannels} aria-label="Online Platforms">
      <header><h3>Online Platforms</h3></header>
      <div className={css.costKpi}><span>In-store Price{taxRate>0?" (incl. tax)":""}</span><output>{inStore.price.trim()?money.format(Number(inStore.price)):"—"}</output></div>
@@ -95,8 +95,8 @@ function OnlineFields({offer,inherited,activeStore,onChange,error}:{
  </section>;
 }
 
-function InStoreFields({offer,activeStore,recipeCost,taxRate,defaultPosId,onChange,error,codeError}:{
- offer:OfferDraft;activeStore:boolean;recipeCost:number|null;taxRate:number;defaultPosId:string;
+function InStoreFields({offer,activeStore,recipeCost,costLabel,taxRate,defaultPosId,onChange,error,codeError}:{
+ offer:OfferDraft;activeStore:boolean;recipeCost:number|null;costLabel:string;taxRate:number;defaultPosId:string;
  onChange:(offer:OfferDraft)=>void;error?:string;codeError?:string;
 }){
  const [edit,setEdit]=useState<{target:PricingTarget|"taxed";value:string}|null>(null);
@@ -113,7 +113,7 @@ function InStoreFields({offer,activeStore,recipeCost,taxRate,defaultPosId,onChan
    return;
   }
   try{
-   if((target==="margin"||target==="percentage")&&recipeCost===null)throw new Error("Select a Product and valid quantity first.");
+   if((target==="margin"||target==="percentage")&&recipeCost===null)throw new Error("Select a Product or Item and a valid quantity first.");
    const parsed=target==="margin"||target==="percentage"?Number(value.replace(",",".")):decimal(value,"price",true);
    if(!/^-?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(value.trim()))throw new Error("Enter a valid pricing value.");
    const result=inStorePricing(recipeCost??0,taxRate,target,parsed,gross??0);
@@ -127,7 +127,7 @@ function InStoreFields({offer,activeStore,recipeCost,taxRate,defaultPosId,onChan
  return <section className={css.channelCard} aria-label="In-store">
   <header><h3>In-store</h3><ActiveSwitch {...{offer,activeStore,onChange}}/></header>
   <div className={css.recipeCost}>
-   <div className={css.costKpi}><span>Recipe Cost</span><output>{recipeCost===null?"—":money.format(recipeCost)}</output></div>
+   <div className={css.costKpi}><span>{costLabel}</span><output>{recipeCost===null?"—":money.format(recipeCost)}</output></div>
    <div className={css.costKpi}><span>Cost Percentage</span><output>{metrics?.costPercentage==null?"—":percent.format(metrics.costPercentage)+"%"}</output></div>
   </div>
   <div className={css.pricingFields}>

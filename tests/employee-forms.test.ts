@@ -14,6 +14,18 @@ import { ItemError } from "@/lib/items/model";
 const id = "00000000-0000-4000-8000-000000000001", storeId = "00000000-0000-4000-8000-000000000002";
 const stock = () => ({ id, storeId, formId:ORIGINAL_STOCK_FORM_ID, revision:1, countedBy: COUNTERS[0], answers: Object.fromEntries(STOCK_FIELDS.map((field) => [field.key, field.section === "restock" ? false : 0])) });
 const receiving = () => ({ id, storeId, receivedBy: COUNTERS[0], lines: [{ itemId: "BEEF", quantity: 2.5, uom: "kg", itemUpdatedAt: "2026-10-24T12:00:00.123456Z" }] });
+const jpeg = (key: number) => Uint8Array.of(255, 216, 255, key, 255, 217);
+function receivingRequest(body: unknown, includeGoods = true) {
+  const form = new FormData();
+  form.set("receiving", JSON.stringify(body));
+  form.set("receipt", new Blob([jpeg(1)], { type: "image/jpeg" }), "nota.jpg");
+  if (includeGoods) form.set("goods", new Blob([jpeg(2)], { type: "image/jpeg" }), "barang.jpg");
+  return new Request("https://dashboard.example/api/staff/receiving", { method: "POST", body: form });
+}
+const pricedReceiving = () => {
+  const body = receiving();
+  return { ...body, supplier: "Pemasok Palu", shipping: "20000", tax: "10000", lines: body.lines.map((line) => ({ ...line, lineTotal: "Rp 138.000,00" })) };
+};
 function request(path: string, body: unknown, headers: Record<string,string> = {}) {
   return new Request(`https://dashboard.example${path}`, { method: "POST", headers: { "Content-Type": "application/json", origin: "https://dashboard.example", ...headers }, body: JSON.stringify(body) });
 }
@@ -53,22 +65,39 @@ describe("Employee submissions without a login", () => {
     mocks.stock.mockResolvedValueOnce({ id, replayed: true });
     expect((await stockPost(request("/api/staff/stock-opname", body))).status).toBe(200);
   });
-  it("accepts numeric receiving quantities and strips prices, timestamps and conversions", async () => {
-    const body = receiving();
-    const response = await receivingPost(request("/api/staff/receiving", { ...body, submittedBy: "owner", receivedAt: "1999-01-01", lines: body.lines.map((line) => ({ ...line, price: 500, receivedConversion: 10000 })) }));
-    expect(response.status).toBe(201); expect(mocks.receiving).toHaveBeenCalledWith(body, "employee-form");
+  it("saves typed line totals and both photos while ignoring spoofed time and conversions", async () => {
+    const body = pricedReceiving();
+    const response = await receivingPost(receivingRequest({ ...body, submittedBy: "owner", receivedAt: "1999-01-01", lines: body.lines.map((line) => ({ ...line, price: 500, receivedConversion: 10000 })) }));
+    expect(response.status).toBe(201);
+    expect(mocks.receiving).toHaveBeenCalledWith(receiving(), "employee-form", {
+      supplier: "Pemasok Palu", note: null, shipping: 20000, tax: 10000, lineTotals: [138000], photos: { receipt: jpeg(1), goods: jpeg(2) },
+    });
     mocks.receiving.mockResolvedValueOnce({ id, replayed: true });
-    expect((await receivingPost(request("/api/staff/receiving", body))).status).toBe(200);
+    expect((await receivingPost(receivingRequest(body))).status).toBe(200);
   });
   it("rejects invalid answers, employees, items and amounts before any write", async () => {
     expect((await stockPost(request("/api/staff/stock-opname", { ...stock(), answers: {} }))).status).toBe(400);
     expect((await stockPost(request("/api/staff/stock-opname", { ...stock(), countedBy: "Stranger" }))).status).toBe(400);
-    expect((await receivingPost(request("/api/staff/receiving", { ...receiving(), lines: [] }))).status).toBe(400);
-    expect((await receivingPost(request("/api/staff/receiving", { ...receiving(), lines: [{ ...receiving().lines[0], quantity: "2 packs" }] }))).status).toBe(400);
+    const body = pricedReceiving();
+    expect((await receivingPost(receivingRequest({ ...body, lines: [] }))).status).toBe(400);
+    expect((await receivingPost(receivingRequest({ ...body, lines: [{ ...body.lines[0], quantity: "2 packs" }] }))).status).toBe(400);
+    expect((await receivingPost(receivingRequest({ ...body, lines: [{ ...body.lines[0], lineTotal: "" }] }))).status).toBe(400);
+    expect((await receivingPost(receivingRequest({ ...body, lines: [{ ...body.lines[0], lineTotal: "138,50" }] }))).status).toBe(400);
+    expect((await receivingPost(receivingRequest({ ...body, tax: "-10000" }))).status).toBe(400);
+    expect((await receivingPost(receivingRequest(body, false))).status).toBe(400);
     expect(mocks.stock).not.toHaveBeenCalled(); expect(mocks.receiving).not.toHaveBeenCalled();
+  });
+  it("saves a free-text note, treats blank delivery fees as absent, and returns a reference", async () => {
+    const { lines } = pricedReceiving();
+    mocks.receiving.mockResolvedValueOnce({ id, replayed: false, reference: "RCV-000042" });
+    const response = await receivingPost(receivingRequest({ ...receiving(), lines, shipping: "", note: "  Barang datang sore.\nNota terlampir.  " }));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ id, replayed: false, reference: "RCV-000042" });
+    expect(mocks.receiving).toHaveBeenCalledWith(receiving(), "employee-form", expect.objectContaining({ supplier: null, shipping: null, tax: null, note: "Barang datang sore.\nNota terlampir." }));
   });
   it("rejects cross-origin, non-JSON and oversized submissions", async () => {
     expect((await stockPost(request("/api/staff/stock-opname", stock(), { origin: "https://other.example" }))).status).toBe(403);
+    expect((await receivingPost(request("/api/staff/receiving", receiving()))).status).toBe(415);
     expect((await receivingPost(request("/api/staff/receiving", receiving(), { "Content-Type": "text/plain" }))).status).toBe(415);
     expect((await stockPost(request("/api/staff/stock-opname", { junk: "x".repeat(128001) }))).status).toBe(413);
     expect(mocks.stock).not.toHaveBeenCalled(); expect(mocks.receiving).not.toHaveBeenCalled();
@@ -78,7 +107,7 @@ describe("Employee submissions without a login", () => {
     let response = await stockPost(request("/api/staff/stock-opname", stock()));
     expect(response.status).toBe(500); expect(JSON.stringify(await response.json())).not.toContain("sensitive");
     mocks.receiving.mockRejectedValueOnce(new ItemError("Periksa riwayat", 409));
-    response = await receivingPost(request("/api/staff/receiving", receiving()));
+    response = await receivingPost(receivingRequest(pricedReceiving()));
     expect(response.status).toBe(409); expect(JSON.stringify(await response.json())).not.toContain("riwayat");
   });
 });

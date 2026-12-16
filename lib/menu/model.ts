@@ -1,4 +1,4 @@
-import {ItemError,parseItemId} from "@/lib/items/model";
+import {ItemError,itemCost,itemUnitFactor,parseItemId} from "@/lib/items/model";
 import {calculateProduct,productUnitFactor,type Catalog} from "@/lib/catalogue-products/model";
 import type {Store} from "@/lib/stores";
 
@@ -21,7 +21,7 @@ export function priceChange(previous:number|null|undefined,current:number|null|u
  return {direction:current>previous?"up":"down",percent:previous===0?null:(current-previous)/previous*100} as const;
 }
 export type Offering={storeId:string;channel:Channel;price:number|null;isAvailable:boolean;externalCode:string|null};
-export type MenuInput={id?:string;name:string;type:MenuType;parentMenuId:string|null;categoryId:string|null;productId:string;quantity:number;uom:string;sellingPrice:number;notes:string;offerings:Offering[];updatedAt?:string;productUpdatedAt:string;taxRates?:Record<string,number>;pricingStoreId?:string};
+export type MenuInput={id?:string;name:string;type:MenuType;parentMenuId:string|null;categoryId:string|null;productId?:string;itemId?:string;quantity:number;uom:string;sellingPrice:number;notes:string;offerings:Offering[];updatedAt?:string;productUpdatedAt:string;taxRates?:Record<string,number>;pricingStoreId?:string};
 export type MenuEntry=Omit<MenuInput,"productUpdatedAt">&{id:string;updatedAt:string;isActive:boolean;canDelete:boolean};
 export type Category={id:string;name:string};
 export type MenuCatalog=Catalog&{menus:MenuEntry[];categories:Category[];stores:Store[]};
@@ -55,7 +55,9 @@ export function parseMenuInput(value:unknown):MenuInput {
  else if(raw.parentMenuId!==undefined&&raw.parentMenuId!==null&&raw.parentMenuId!=="")throw new ItemError("Only variants can have a main Menu");
  const categoryId=raw.categoryId===null||raw.categoryId===""||raw.categoryId===undefined?null:raw.categoryId;
  if(categoryId!==null&&!uuid(categoryId))throw new ItemError("Choose an existing category");
- if(!timestamp(raw.productUpdatedAt))throw new ItemError("Reload the selected Product before saving");
+ if(!timestamp(raw.productUpdatedAt))throw new ItemError("Reload the selected Item or Product before saving");
+ if((raw.itemId!=null)===(raw.productId!=null))throw new ItemError("Choose one Item or Product");
+ const reference=raw.itemId!=null?{itemId:parseItemId(raw.itemId)}:{productId:parseItemId(raw.productId)};
  if(raw.updatedAt!==undefined&&!timestamp(raw.updatedAt))throw new ItemError("Invalid Menu revision");
  if(!Array.isArray(raw.offerings)||raw.offerings.length>50)throw new ItemError("Add no more than 50 store/channel offerings");
  const seen=new Set<string>();
@@ -81,10 +83,17 @@ export function parseMenuInput(value:unknown):MenuInput {
  }
  const pricingStoreId=raw.pricingStoreId;
  if(pricingStoreId!==undefined&&(!uuid(pricingStoreId)||!offerings.some(offer=>offer.storeId===pricingStoreId)))throw new ItemError("Choose a priced store");
- return {...(id?{id}:{}),name:label("name",200),type,parentMenuId,categoryId:categoryId as string|null,productId:parseItemId(raw.productId),quantity:number(raw.quantity,"Product quantity per sale"),uom:label("uom",80),sellingPrice:number(raw.sellingPrice,"Selling price",true),notes:label("notes",1000,true),offerings,productUpdatedAt:raw.productUpdatedAt as string,...(raw.updatedAt?{updatedAt:raw.updatedAt as string}:{}),...(taxRates?{taxRates}:{}),...(typeof pricingStoreId==="string"?{pricingStoreId}:{})};
+ return {...(id?{id}:{}),name:label("name",200),type,parentMenuId,categoryId:categoryId as string|null,...reference,quantity:number(raw.quantity,"Quantity per sale"),uom:label("uom",80),sellingPrice:number(raw.sellingPrice,"Selling price",true),notes:label("notes",1000,true),offerings,productUpdatedAt:raw.productUpdatedAt as string,...(raw.updatedAt?{updatedAt:raw.updatedAt as string}:{}),...(taxRates?{taxRates}:{}),...(typeof pricingStoreId==="string"?{pricingStoreId}:{})};
 }
-export function menuMetrics(menu:Pick<MenuInput,"productId"|"quantity"|"uom"|"sellingPrice">,catalog:Catalog,price=menu.sellingPrice){
+export function menuMetrics(menu:Pick<MenuInput,"productId"|"itemId"|"quantity"|"uom"|"sellingPrice">,catalog:Catalog,price=menu.sellingPrice){
  if(!Number.isFinite(price)||price<0||!Number.isFinite(menu.quantity)||menu.quantity<=0)throw new ItemError("Invalid selling price or Product quantity");
+ if(menu.itemId){
+  const item=catalog.items.find(item=>item.id===menu.itemId);
+  if(!item)throw new ItemError("Choose an existing Item");
+  const amount=menu.quantity*itemUnitFactor(item,menu.uom),cost=amount*itemCost(item).unitCost;
+  if(!Number.isFinite(amount)||amount<=0||!Number.isFinite(cost)||cost<0)throw new ItemError("Invalid Item quantity or cost");
+  return {...menuPricingMetrics(cost,price),rawUsage:{[item.id]:amount}};
+ }
  const product=catalog.products.find(product=>product.id===menu.productId);
  if(!product)throw new ItemError("Choose an existing Product");
  const calculation=calculateProduct(product,catalog.items,catalog.products),amount=menu.quantity*productUnitFactor(product,menu.uom);

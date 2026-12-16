@@ -17,10 +17,11 @@ export function Menus({initialCatalog,initialError,initialMessage=null,startCrea
  const [catalog,setCatalog]=useState(initialCatalog),[error,setError]=useState(initialError),[message,setMessage]=useState<string|null>(initialMessage),[search,setSearch]=useState(""),[editor,setEditor]=useState<MenuEntry|"new"|null>(startCreating&&!initialError?"new":initialCatalog.menus.find(menu=>menu.id===initialMenuId)??null),[duplicate,setDuplicate]=useState<MenuEntry|null>(null),[busy,setBusy]=useState(false),[deleting,setDeleting]=useState<MenuEntry|null>(null);
  const [status,setStatus]=useState("active"),[categoryFilter,setCategoryFilter]=useState(""),[typeFilter,setTypeFilter]=useState(""),[sort,setSort]=useState("name-asc");
  const [editorStore,setEditorStore]=useState<string|undefined>(initialPricingStore);
+ const hasSellableSource=catalog.items.some(item=>item.isActive!==false)||catalog.products.some(product=>product.isActive);
  const storeId=catalog.stores.find(store=>store.id===initialStoreId&&store.active)?.id||catalog.stores.find(store=>store.active)?.id||"";
  const visible=catalog.menus.filter(menu=>matchesCatalogueStatus(menu.isActive,status)
   &&(!categoryFilter||menu.categoryId===categoryFilter)&&(!typeFilter||menu.type===typeFilter)
-  &&[menu.name,menu.id,catalog.products.find(product=>product.id===menu.productId)?.name,catalog.categories.find(category=>category.id===menu.categoryId)?.name].join(" ").toLowerCase().includes(search.trim().toLowerCase()))
+  &&[menu.name,menu.id,(menu.itemId?catalog.items.find(item=>item.id===menu.itemId):catalog.products.find(product=>product.id===menu.productId))?.name,catalog.categories.find(category=>category.id===menu.categoryId)?.name].join(" ").toLowerCase().includes(search.trim().toLowerCase()))
   .sort((a,b)=>compareCatalogueRows(a,b,sort));
  const queryKey=JSON.stringify([search,status,categoryFilter,typeFilter,sort]);
  const {pageRows,pagination}=useCataloguePagination(visible,queryKey);
@@ -85,8 +86,8 @@ export function Menus({initialCatalog,initialError,initialMessage=null,startCrea
      <label>Category<select value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}><option value="">All categories</option>{catalog.categories.map(entry=><option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>
      <label>Type<select value={typeFilter} onChange={event=>setTypeFilter(event.target.value)}><option value="">All types</option>{MENU_TYPES.map(type=><option key={type} value={type}>{MENU_TYPE_LABELS[type]}</option>)}</select></label>
     </>}
-    actions={<><button className={styles.secondary} aria-label="Refresh Menu" disabled={listBusy} onClick={()=>{setBusy(true);setError(null);void refresh().catch(e=>setError(e.message)).finally(()=>setBusy(false));}}><Icon name="refresh"/></button><button className={styles.primary} disabled={listBusy||!catalog.products.some(product=>product.isActive)} onClick={()=>{setEditor("new");setDuplicate(null);setError(null);setMessage(null);}}><Icon name="plus"/> New menu</button></>}/>
-   {!catalog.products.some(product=>product.isActive)&&!initialError&&<p className={css.emptyProduct}>Create a <Link href="/products?create=1">Product</Link> first, then link it to a Menu entry.</p>}
+    actions={<><button className={styles.secondary} aria-label="Refresh Menu" disabled={listBusy} onClick={()=>{setBusy(true);setError(null);void refresh().catch(e=>setError(e.message)).finally(()=>setBusy(false));}}><Icon name="refresh"/></button><button className={styles.primary} disabled={listBusy||!hasSellableSource} onClick={()=>{setEditor("new");setDuplicate(null);setError(null);setMessage(null);}}><Icon name="plus"/> New menu</button></>}/>
+   {!hasSellableSource&&!initialError&&<p className={css.emptyProduct}>Create an <Link href="/items?create=1">Item</Link> or <Link href="/products?create=1">Product</Link> first, then link it to a Menu entry.</p>}
    <CatalogueBulkActions selection={bulk} disabled={listBusy}/>
    <div className={styles.listWrap} aria-busy={listBusy}><table className={styles.table+" "+css.menuTable}><thead><tr><th scope="col"><CatalogueCheckbox {...bulk.pageCheckbox} label="Select all on this page" disabled={listBusy||bulk.pageCheckbox.disabled}>Name / ID</CatalogueCheckbox></th><th>Type</th><th>Category</th><th>Price</th><th>Margin %</th><th>Last Updated</th></tr></thead><tbody>{pageRows.map(menu=>{
     const inStore=menu.offerings.find(offer=>offer.storeId===storeId&&offer.channel==="in_store");

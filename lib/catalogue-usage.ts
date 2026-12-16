@@ -5,7 +5,7 @@ type UsageEntry = { id: string; name: string; isActive: boolean; via?: string };
 export type CatalogueUsage = { products: UsageEntry[]; menus: UsageEntry[] };
 type UsageCatalog = {
   products: Pick<MenuCatalog["products"][number], "id" | "name" | "isActive" | "ingredients">[];
-  menus: (Pick<MenuCatalog["menus"][number], "id" | "name" | "isActive" | "productId"> & { parentMenuId?: string | null })[];
+  menus: (Pick<MenuCatalog["menus"][number], "id" | "name" | "isActive" | "productId" | "itemId"> & { parentMenuId?: string | null })[];
 };
 
 export function findCatalogueUsage(target: UsageTarget, catalog: UsageCatalog): CatalogueUsage {
@@ -45,12 +45,12 @@ export function findCatalogueUsage(target: UsageTarget, catalog: UsageCatalog): 
   }
 
   const menus = catalog.menus
-    .filter(menu => visited.has("product:" + menu.productId))
+    .filter(menu => visited.has(menu.itemId ? "item:" + menu.itemId : "product:" + menu.productId))
     .map(menu => ({
       id: menu.id,
       name: menu.name,
       isActive: menu.isActive,
-      via: target.kind === "product" && target.id === menu.productId ? undefined : productsById.get(menu.productId)?.name,
+      via: menu.itemId || !menu.productId || (target.kind === "product" && target.id === menu.productId) ? undefined : productsById.get(menu.productId)?.name,
     }));
   return { products: products.sort(byUsage), menus: menus.sort(byUsage) };
 }

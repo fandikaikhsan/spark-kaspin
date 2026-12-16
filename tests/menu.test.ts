@@ -49,6 +49,13 @@ describe("Menu sales catalogue",()=>{
   expect(menuMetrics({...input,uom:"half"},{items:[item],products:[product]}).cost).toBe(5000);
   expect(menuMetrics(input,{items:[item],products:[product]},30000).margin).toBe(20000);
  });
+ it("costs Items sold directly using their own conversion, and requires exactly one link",()=>{
+  const itemInput=parseMenuInput({...input,productId:undefined,itemId:item.id,quantity:2,uom:"pack"});
+  const packagedItem={...item,units:[...item.units!,{name:"pack",conversion:50,isActive:true}]};
+  expect(menuMetrics(itemInput,{items:[packagedItem],products:[product]})).toMatchObject({cost:10000,margin:15000,rawUsage:{RAW:100}});
+  expect(()=>parseMenuInput({...input,itemId:item.id})).toThrow("Choose one Item or Product");
+  expect(()=>parseMenuInput({...input,productId:undefined})).toThrow("Choose one Item or Product");
+ });
  it("preserves blank inherited prices and genuine zero prices",()=>{
   expect(parseMenuInput(input).offerings[0].price).toBeNull();
   const parsed=parseMenuInput({...input,sellingPrice:0,offerings:[{...input.offerings[0],price:0}]});expect(parsed.offerings[0].price).toBe(0);

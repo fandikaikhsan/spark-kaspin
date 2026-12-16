@@ -5,8 +5,33 @@ import { EMPLOYEE_NAMES, type EmployeeName } from "@/lib/operations/employees";
 export type ReceivingItem = { id: string; name: string; baseUom: BaseUnit; purchaseUnitName: string; updatedAt: string; units?: { name: string; isActive: boolean }[] };
 export type ReceivingLineInput = { itemId: string; quantity: number; uom: string; itemUpdatedAt: string };
 export type ReceivingInput = { id: string; storeId: string; receivedBy: EmployeeName; lines: ReceivingLineInput[] };
-export type Receiving = { id: string; storeId: string; receivedBy: string; receivedAt: string;
-  lines: { itemId: string; name: string; quantity: number; uom: string }[] };
+export const RECEIVING_PHOTOS = { receipt: "Nota pembelian", goods: "Barang diterima" } as const;
+export type ReceivingPhoto = keyof typeof RECEIVING_PHOTOS;
+export const MAX_RECEIVING_PHOTO_BYTES = 800_000;
+export const MAX_RECEIVING_NOTE_LENGTH = 1000;
+export type ReceivingDetails = {
+  supplier: string | null;
+  note: string | null;
+  shipping: number | null;
+  tax: number | null;
+  lineTotals: number[];
+  photos: Record<ReceivingPhoto, Uint8Array>;
+};
+export type ReceivingResult = { id: string; replayed: boolean; reference?: string };
+export type Receiving = { id: string; reference: string; storeId: string; receivedBy: string; receivedAt: string;
+  supplier?: string; note?: string; shipping?: number; tax?: number; photos?: ReceivingPhoto[];
+  lines: { itemId: string; name: string; quantity: number; uom: string; total?: number; mainUnitCost?: number; mainUnit?: string }[] };
+
+export function receivingReference(number: string | number): string {
+  return `RCV-${String(number).padStart(6, "0")}`;
+}
+
+export function parseReceivingRupiah(value: unknown, label: string): number {
+  const entered = typeof value === "string" ? value.trim().replace(/^rp\s*/i, "") : "";
+  const whole = /^(\d{1,12}|\d{1,3}(?:\.\d{3}){1,3})(?:,00)?$/.exec(entered)?.[1];
+  if (!whole) throw new ItemError(`${label} harus berupa angka rupiah bulat (0 jika gratis).`);
+  return Number(whole.replaceAll(".", ""));
+}
 
 export function receivingUnits(item: ReceivingItem): string[] {
   if (item.units) return item.units.filter(unit => unit.isActive).map(unit => unit.name);

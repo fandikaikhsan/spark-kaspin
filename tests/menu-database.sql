@@ -46,5 +46,18 @@ begin
  set constraints all immediate;set constraints all deferred;
  if has_table_privilege('anon','public.menu_entries','select') or has_table_privilege('authenticated','public.menu_offerings','insert') or has_function_privilege('authenticated','public.save_menu_entry(text,jsonb)','execute') then raise exception 'Menu exposed publicly';end if;
 end $$;
-select 'PASS: one Product per Menu, units, variants, scoped POS codes, overrides, zero price, atomic rollback, stale revisions, archive and private access';
+do $$
+declare item text; menu text; stamp timestamptz; input jsonb; s uuid;
+begin
+ select id into s from stores where active order by id limit 1;
+ item:=public.save_inventory_item(null,'{"id":"QA-MENU-DIRECT-ITEM","name":"QA bottled drink","baseUom":"pcs","cost":2000,"units":[{"name":"pcs","conversion":1,"isActive":true},{"name":"pack","conversion":6,"isActive":true}]}');
+ select updated_at into stamp from items where id=item;
+ input:=jsonb_build_object('id','QA-MENU-DIRECT','name','QA bottled drink','type','menu','itemId',item,'productUpdatedAt',stamp,'quantity',1,'uom','pack','sellingPrice',0,'offerings',jsonb_build_array(jsonb_build_object('storeId',s,'channel','in_store','price',15000,'isAvailable',true)));
+ menu:=public.save_menu_store_pricing(null,input,'qa','QA direct Item');
+ set constraints all immediate;
+ if not exists(select 1 from menu_entries m join units u on u.id=m.item_unit_id where m.id=menu and m.item_id=item and m.product_id is null and u.name='pack' and u.used_at is not null) then raise exception 'Item link or unit lock failed';end if;
+ if not exists(select 1 from menu_store_pricing_history h where h.menu_id=menu and (h.current->'in_store'->>'price')::numeric=15000) then raise exception 'Item pricing history missing';end if;
+ begin perform public.save_menu_entry(menu,input||'{"productId":"QA-MENU-PRODUCT"}');raise exception 'Both links allowed';exception when check_violation then null;end;
+end $$;
+select 'PASS: Product and direct Item links, units, variants, scoped POS codes, pricing, atomic rollback, stale revisions, archive and private access';
 rollback;

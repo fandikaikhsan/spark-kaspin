@@ -19,9 +19,16 @@ describe("Standalone employee forms",()=>{
     const html=renderToStaticMarkup(<StockOpnamePage stores={stores} initialForms={[form,{...form,id:"00000000-0000-4000-8000-000000000041",name:"Beef check"},{...form,id:"00000000-0000-4000-8000-000000000042",name:"Hidden form",active:false}]} initialError={null}/>);
     expect(html).toContain("Pilih formulir");expect(html).toContain("Daily stock opname");expect(html).toContain("Beef check");expect(html).not.toContain("Hidden form");expect(html).not.toContain("Bayam Krispi");expect(html).not.toContain(">Selesai</button>");
   });
-  it("renders receiving with item/quantity/unit controls but no links, history or prices",()=>{
+  it("renders the branch and receiver before photos and keeps optional shipping collapsed",()=>{
     const html=renderToStaticMarkup(<ReceivingPage employeeMode stores={stores} items={[{id:"BEEF",name:"Beef",baseUom:"g",purchaseUnitName:"pack",updatedAt:"2026-10-24T00:00:00Z"}]} initialReceivings={[]} initialError={null}/>);
-    expect(html).toContain('role="combobox"');expect(html).toContain('Satuan barang 1');expect(html).toContain("Tambah barang");expect(html).toContain(">Selesai</button>");
-    for(const text of ['<nav','href=','<img','role="tab"','Riwayat','purchasePrice','salesPrice','Operasional toko'])expect(html).not.toContain(text);
+    expect(html).toContain('role="combobox"');expect(html).toContain('Satuan barang 1');expect(html).toContain("Tambahkan barang");expect(html).toContain(">Selesai</button>");
+    expect(html).toContain('placeholder="Total harga (Rp)"');expect(html).toContain('placeholder="Tulis nama barang..."');
+    expect(html).toContain("Pilih foto nota pembelian");expect(html).toContain("Pilih foto barang diterima");
+    expect(html.indexOf('aria-label="Pilih Cabang"')).toBeLessThan(html.indexOf('aria-label="Siapa yang menerima?"'));
+    expect(html.indexOf('aria-label="Siapa yang menerima?"')).toBeLessThan(html.indexOf("Foto penerimaan"));
+    expect(html).toMatch(/<h2[^>]*id="receiving-shipping-heading"[^>]*><label[^>]*><input[^>]*type="checkbox"[^>]*\/?\s*>Ongkir<\/label><\/h2>/);
+    expect(html.indexOf("Total barang")).toBeLessThan(html.indexOf('id="receiving-shipping-heading"'));
+    expect(html).toContain('placeholder="Tulis catatan (opsional)"');
+    for(const text of ['<nav','href=','role="tab"','Riwayat','purchasePrice','salesPrice','Ambil foto','Apakah ada pajak?','Apakah ada ongkir?','placeholder="Masukkan ongkir (Rp)"'])expect(html).not.toContain(text);
   });
 });
