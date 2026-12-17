@@ -11,6 +11,8 @@ describe("POS normalization", () => {
       sub_total: 20_000,
       grand_total: 22_000,
       tipe_pembayaran: "tunai",
+      nama_pelanggan: "  Test Customer  ",
+      no_meja: "104/3",
       data_transaksi: [{
         nama_barang: "Coffee",
         kode_barang: "CF-1",
@@ -30,6 +32,8 @@ describe("POS normalization", () => {
       business_date: "2026-09-27",
       business_hour: 8,
       occurred_at: "2026-09-27T08:14:03+07:00",
+      customer_name: "Test Customer",
+      table_number: "104/3",
     });
     expect(result.items[0]).toMatchObject({
       store_id: "store-1",
@@ -38,5 +42,17 @@ describe("POS normalization", () => {
       item_code: "CF-1",
       quantity: 2,
     });
+
+    const { transactions } = normalizeTransactions([
+      { ...transaction, nama_pelanggan: " ", no_meja: "" },
+      { ...transaction, nama_pelanggan: null, no_meja: null },
+      { ...transaction, nama_pelanggan: undefined, no_meja: undefined },
+    ], "store-1", "+07:00");
+    expect(transactions[0].customer_name).toBeNull();
+    expect(transactions[1].customer_name).toBeNull();
+    expect(transactions[2]).not.toHaveProperty("customer_name");
+    expect(transactions[0].table_number).toBeNull();
+    expect(transactions[1].table_number).toBeNull();
+    expect(transactions[2]).not.toHaveProperty("table_number");
   });
 });

@@ -89,11 +89,19 @@ export async function syncStoreData(store: Store, date: string): Promise<SyncRes
   const rows = normalizeTransactions(source, store.id, store.utcOffset);
   const supabase = getSupabaseAdmin();
 
-  for (const batch of chunks(rows.transactions)) {
-    const { error } = await supabase
-      .from("pos_transactions")
-      .upsert(batch, { onConflict: "store_id,transaction_code" });
-    if (error) throw new Error(`Could not save transactions: ${error.message}`);
+  // PostgREST uses the same columns for every row in a bulk upsert. Group by
+  // field presence so missing fields do not erase stored values.
+  const transactionGroups = Object.groupBy(
+    rows.transactions,
+    row => `${row.customer_name !== undefined}:${row.table_number !== undefined}`,
+  );
+  for (const transactions of Object.values(transactionGroups)) {
+    for (const batch of chunks(transactions)) {
+      const { error } = await supabase
+        .from("pos_transactions")
+        .upsert(batch, { onConflict: "store_id,transaction_code" });
+      if (error) throw new Error(`Could not save transactions: ${error.message}`);
+    }
   }
 
   for (const batch of chunks(rows.items)) {

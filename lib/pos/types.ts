@@ -17,6 +17,8 @@ export interface PosTransaction {
   no_struk: number;
   timestamp: string;
   tipe_pembayaran: string;
+  nama_pelanggan?: string | null;
+  no_meja?: string | null;
 }
 
 export interface PosListResponse {

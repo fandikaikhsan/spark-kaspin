@@ -10,6 +10,8 @@ export type TransactionRow = {
   subtotal: number;
   grand_total: number;
   payment_type: string;
+  customer_name?: string | null;
+  table_number?: string | null;
 };
 
 export type ItemRow = {
@@ -41,6 +43,8 @@ export function normalizeTransactions(
     if (!match) throw new Error(`Unexpected POS timestamp: ${transaction.timestamp}`);
 
     const [, businessDate, hour, minute, second] = match;
+    const customerName = transaction.nama_pelanggan;
+    const tableNumber = transaction.no_meja;
     transactionRows.push({
       store_id: storeId,
       transaction_code: transaction.kode,
@@ -51,6 +55,12 @@ export function normalizeTransactions(
       subtotal: Number(transaction.sub_total || 0),
       grand_total: Number(transaction.grand_total || 0),
       payment_type: transaction.tipe_pembayaran || "unknown",
+      ...(typeof customerName === "string" || customerName === null
+        ? { customer_name: customerName?.trim() || null }
+        : {}),
+      ...(typeof tableNumber === "string" || tableNumber === null
+        ? { table_number: tableNumber?.trim() || null }
+        : {}),
     });
 
     transaction.data_transaksi.forEach((item, lineNumber) => {
