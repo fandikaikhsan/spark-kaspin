@@ -12,5 +12,5 @@ export default async function MenuPage({searchParams}:{searchParams:Promise<{cre
  try{catalog=await loadMenuCatalog();}catch(e){error=e instanceof Error?e.message:"Could not load Menu";}
  const params=await searchParams;
  const message=params.saved==="pricing"?"Store pricing saved.":params.saved==="menu"?"Menu saved.":null;
- return <Menus key={(params.edit ?? "")+":"+(params.store??"")} initialCatalog={catalog} initialError={error} initialMessage={message} startCreating={params.create==="1"} initialStoreId={params.store} initialMenuId={params.edit} initialPricingStore={params.pricingStore}/>;
+ return <Menus key={(params.edit ?? "")+":"+(params.store??"")} initialCatalog={catalog} initialError={error} initialMessage={message} startCreating={params.create==="1"} initialStoreId={params.store} initialPricingStore={params.pricingStore}/>;
 }

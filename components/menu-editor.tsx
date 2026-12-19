@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import {useId,useMemo,useState,type FormEvent} from "react";
 import {Actions,Help} from "./item-editor";
 import {MenuChannelPricing,channelKey,type OfferDraft} from "./menu-channel-pricing";
@@ -172,8 +171,8 @@ export function MenuForm({existing,duplicate,catalog,storeId,busy,onCancel,onSav
      {creatingCategory&&<div className={css.categoryCreate}><input aria-label="New category name" maxLength={200} placeholder="Category name" value={categoryName} onChange={event=>setCategoryName(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();if(categoryName.trim())void createCategory();}}}/><button type="button" className={styles.secondary} disabled={!categoryName.trim()} onClick={()=>void createCategory()}>Add</button><button type="button" className={styles.removeButton} aria-label="Cancel category creation" onClick={()=>setCreatingCategory(false)}>×</button></div>}
     </div></div>
    </div></section>
-   <section className={styles.panel} aria-label="Linked Product or Item"><div className={styles.sectionHeading}><h2>Product or Item</h2>{product&&<Link className={css.productLink} href={item?"/items":"/products"} target="_blank" rel="noreferrer">Open {item?"Items":"Products"} ↗</Link>}</div><div className={styles.detailFields}>
-    <div className={styles.field}><div className={styles.fieldLabel}><span>Selection</span><Help label="Product or Item">Link a recipe Product or an Item sold directly.</Help></div><ProductIngredientPicker label="Linked Product or Item" invalid={Boolean(fields.errors["Linked Product or Item"])} error={fields.errors["Linked Product or Item"]} value={selection} options={productOptions} onChange={chooseProduct} placeholder="Search Products or Items…"/></div>
+   <section className={styles.panel} aria-label="Linked Product or Item"><div className={styles.sectionHeading}><h2>Product or Item</h2></div><div className={styles.detailFields}>
+    <div className={styles.field}><div className={styles.fieldLabel}><span>Selection</span><Help label="Product or Item">Link a recipe Product or an Item sold directly.</Help></div><ProductIngredientPicker label="Linked Product or Item" invalid={Boolean(fields.errors["Linked Product or Item"])} error={fields.errors["Linked Product or Item"]} value={selection} options={productOptions} onChange={chooseProduct} placeholder="Search Products or Items…" linkToSelection={Boolean(existing)&&!busy&&!categoryBusy}/></div>
     <div className={styles.field}><div className={styles.fieldLabel}><label htmlFor={formId+"-quantity"}>Qty per Sale</label><Help label="Product per sale">Quantity consumed for one Menu unit sold.</Help></div><div className={css.quantityRow}><input id={formId+"-quantity"} aria-label="Product quantity per sale" {...fields.props("Product quantity per sale")} required type="text" inputMode="decimal" value={quantity} onChange={event=>setQuantity(event.target.value)}/><select aria-label="Product unit" {...fields.props("Product unit")} required value={uom} onChange={event=>setUom(event.target.value)}><option value="" disabled>Unit</option>{units.filter(unit=>unit.isActive||unit.name===source?.uom).map(unit=><option key={unit.id||unit.name} value={unit.name}>{unit.name}{!unit.isActive?" (archived)":""}</option>)}</select></div></div>
    </div></section>
   </div>

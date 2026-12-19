@@ -3,7 +3,7 @@ import type { PosTransaction } from "./types";
 export type TransactionRow = {
   store_id: string;
   transaction_code: string;
-  receipt_number: number;
+  receipt_number: number | null;
   business_date: string;
   business_hour: number;
   occurred_at: string;

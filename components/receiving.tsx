@@ -1,8 +1,10 @@
 "use client";
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ReceivingItemPicker } from "@/components/receiving-item-picker";
 import { EMPLOYEE_NAMES } from "@/lib/operations/employees";
+import { newSubmissionId as newReceivingId } from "@/lib/operations/submission-id";
 import { MAX_RECEIVING_NOTE_LENGTH, MAX_RECEIVING_PHOTO_BYTES, RECEIVING_PHOTOS, parseReceiving, parseReceivingRupiah, receivingUnits, type Receiving, type ReceivingItem, type ReceivingPhoto, type ReceivingResult } from "@/lib/receiving/model";
 import type { Store } from "@/lib/stores";
 import common from "./stock-opname.module.css";
@@ -15,15 +17,6 @@ const displayMoney = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }
 const rupiah = (value: number) => `Rp ${displayMoney.format(value)}`;
 function previewRupiah(value: string): number | null {
   try { return parseReceivingRupiah(value, "Harga"); } catch { return null; }
-}
-
-function newReceivingId() {
-  // Store phones may access the local dashboard over HTTP.
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 function PhotoTile({ kind, file, onSelect }: { kind: ReceivingPhoto; file?: File; onSelect(file: File): void }) {
@@ -78,15 +71,17 @@ async function preparePhoto(file: File, label: string) {
   throw new Error(`Foto ${label.toLowerCase()} tidak dapat diproses. Pilih foto JPG atau PNG lain.`);
 }
 async function responseError(response: Response, employeeMode = false) {
-  if (response.status === 401 && !employeeMode) window.location.assign("/login?next=/receiving");
+  if (response.status === 401 && !employeeMode) window.location.assign("/login?next=/receiving/new");
   const data = await response.json().catch(() => ({}));
   return data.error || "Gagal menghubungi server. Coba lagi; isian tetap ada di formulir ini.";
 }
-export function ReceivingPage({ stores, items, initialReceivings, initialError, employeeMode = false }: {
-  stores: Store[]; items: ReceivingItem[]; initialReceivings: Receiving[]; initialError: string | null; employeeMode?: boolean;
+export function ReceivingPage({ stores, items, initialReceivings, initialError, employeeMode = false, managerName }: {
+  stores: Store[]; items: ReceivingItem[]; initialReceivings: Receiving[]; initialError: string | null; employeeMode?: boolean; managerName?: string;
 }) {
   const [storeId, setStoreId] = useState(employeeMode ? "" : stores[0]?.id || "");
-  const [receivedBy, setReceivedBy] = useState("");
+  const [employeeName, setEmployeeName] = useState("");
+  const receivedBy = managerName ?? employeeName;
+  const showHistory = !employeeMode && managerName === undefined;
   const [lines, setLines] = useState<DraftLine[]>([blankLine(0)]);
   const [note, setNote] = useState("");
   const [shipping, setShipping] = useState<string | null>(null);
@@ -116,7 +111,7 @@ export function ReceivingPage({ stores, items, initialReceivings, initialError, 
     try {
       token.current ??= newReceivingId();
       const input = parseReceiving({ id: token.current, storeId, receivedBy, lines: lines.map((line) => ({ itemId: line.itemId,
-        uom: line.uom, quantity: line.quantity.trim() ? Number(line.quantity) : null, itemUpdatedAt: items.find((item) => item.id === line.itemId)?.updatedAt })) });
+        uom: line.uom, quantity: line.quantity.trim() ? Number(line.quantity) : null, itemUpdatedAt: items.find((item) => item.id === line.itemId)?.updatedAt })) }, managerName);
       if (shipping !== null) parseReceivingRupiah(shipping, "Ongkir");
       lines.forEach((line, index) => parseReceivingRupiah(line.lineTotal, `Total harga baris ${index + 1}`));
       inFlight.current = true; setBusy(true);
@@ -135,17 +130,19 @@ export function ReceivingPage({ stores, items, initialReceivings, initialError, 
       if (!response.ok) throw new Error(await responseError(response, employeeMode));
       setSaved(await response.json());
       // A history refresh failure must not turn a successful save into a failed receipt.
-      if (!employeeMode) await refreshHistory(storeId);
+      if (showHistory) await refreshHistory(storeId);
     } catch (error) { setError(error instanceof Error ? error.message : "Receiving gagal disimpan"); }
     finally { inFlight.current = false; setBusy(false); }
   }
   function reset() {
     if (employeeMode) setStoreId("");
-    setReceivedBy(""); setLines([blankLine(nextKey.current++)]); setNote(""); setShipping(null); setPhotos({});
+    setEmployeeName(""); setLines([blankLine(nextKey.current++)]); setNote(""); setShipping(null); setPhotos({});
     token.current = null; setSaved(null); setError(null);
   }
-  return <div className={`${common.backdrop} ${employeeMode ? "" : common.management}`}><main className={`shell ${common.shell} ${styles.page} ${employeeMode ? common.employee : ""}`}>
-    <header className={`subpage-header ${common.header} ${styles.header}`}><h1>Receiving</h1></header>
+  return <div className={`${common.backdrop} ${employeeMode ? "" : common.management}`}><main className={`shell ${common.shell} ${styles.page} ${employeeMode || managerName !== undefined ? common.employee : ""}`}>
+    <header className={`subpage-header ${common.header} ${styles.header}`}><h1>Receiving</h1>
+      {managerName !== undefined && <Link href={`/receiving?store=${encodeURIComponent(storeId)}`}>Back to Receiving</Link>}
+    </header>
     {!stores.length && <p className="error" role="alert">Toko belum tersedia. Hubungi pengelola toko atau muat ulang halaman.</p>}
     {!items.length && <p className="notice">Barang belum tersedia. Hubungi pengelola toko, lalu muat ulang halaman ini.</p>}
     <form onSubmit={(event) => void submit(event)} aria-label="Form receiving">
@@ -159,11 +156,11 @@ export function ReceivingPage({ stores, items, initialReceivings, initialError, 
             const url = new URL(window.location.href);
             url.searchParams.set("store", id);
             window.history.replaceState(null, "", url);
-            setReceivings([]);
-            void refreshHistory(id);
+            if (showHistory) { setReceivings([]); void refreshHistory(id); }
           }}><option value="" disabled>Pilih Cabang</option>{stores.map((store) => <option value={store.id} key={store.id}>{store.name}</option>)}</select></label>
           <label className={styles.metaField}>{!receivedBy && <span aria-hidden="true">Siapa yang menerima?</span>}
-            <select className={receivedBy ? undefined : styles.unselected} aria-label="Siapa yang menerima?" required value={receivedBy} onChange={(event) => setReceivedBy(event.target.value)}><option value="" disabled>Siapa yang menerima?</option>{EMPLOYEE_NAMES.map((name) => <option key={name} value={name}>{name}</option>)}</select>
+            {managerName !== undefined ? <input aria-label="Siapa yang menerima?" value={managerName} readOnly /> :
+              <select className={receivedBy ? undefined : styles.unselected} aria-label="Siapa yang menerima?" required value={receivedBy} onChange={(event) => setEmployeeName(event.target.value)}><option value="" disabled>Siapa yang menerima?</option>{EMPLOYEE_NAMES.map((name) => <option key={name} value={name}>{name}</option>)}</select>}
           </label>
         </div>
         <section className={styles.panel} aria-labelledby="receiving-photo-heading">
@@ -222,7 +219,7 @@ export function ReceivingPage({ stores, items, initialReceivings, initialError, 
       {error && <p className="error" role="alert">{error}</p>}
       {saved ? <div className={common.receipt} role="status"><div><strong>Receiving tersimpan{saved.reference ? ` · ${saved.reference}` : "."}</strong><p>{receivedBy} · {lines.length} barang · {stores.find((store) => store.id === storeId)?.name}</p></div><button type="button" onClick={reset}>Catat penerimaan baru</button></div> : <div className={common.actions}><button type="submit" disabled={busy || !stores.length || !items.length}>{busy ? "Menyimpan…" : "Selesai"}</button></div>}
     </form>
-    {!employeeMode && <details className={common.history}><summary>Riwayat penerimaan <span>10 terakhir · toko terpilih</span></summary><div className={common.historyBody}>
+    {showHistory && <details className={common.history}><summary>Riwayat penerimaan <span>10 terakhir · toko terpilih</span></summary><div className={common.historyBody}>
       <button className={common.refresh} type="button" disabled={busy || loading || !storeId} onClick={() => void refreshHistory(storeId)}>{loading ? "Memuat…" : "Muat ulang riwayat"}</button>
       {historyError && <p className="error" role="alert">{historyError}</p>}
       {!receivings.length && !loading && !historyError && <p className={common.empty}>Belum ada penerimaan tersimpan.</p>}

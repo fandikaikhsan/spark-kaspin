@@ -5,16 +5,34 @@ import { parseStockUuid } from "./model";
 export const ORIGINAL_STOCK_FORM_ID = "00000000-0000-4000-8000-000000000040";
 export type StockQuestion = {
   id: string; name: string; type: "quantity" | "boolean"; uom: string | null;
-  note: string; required: boolean; itemId: string | null; baseId: string | null;
+  note: string; required: boolean; itemId: string | null; baseId: string | null; productId?: string;
+  unitMode?: "main" | "choice"; countUnits?: string[];
 };
 export type StockFormSection = { id: string; name: string; note: string; fields: StockQuestion[] };
 export type StockFormInput = { name: string; active: boolean; sections: StockFormSection[] };
 export type StockForm = StockFormInput & { id: string; revision: number; updatedAt: string };
+export type StockAnswer = number | boolean | null | { quantity: number; unit: string };
 export type StockFormEntry = {
   id: string; storeId: string; formId: string; revision: number; countedBy: string;
-  answers: Record<string, number | boolean | null>;
+  answers: Record<string, StockAnswer>;
 };
-export type StockReference = { id: string; name: string; kind: "item" | "base"; unit: string; isActive?: boolean };
+export type StockReference = { id: string; name: string; kind: "item" | "base" | "product"; unit: string; isActive?: boolean; units?: string[] };
+
+export function stockQuestionReferenceId(field: StockQuestion, kind: StockReference["kind"]) {
+  return { item: field.itemId, base: field.baseId, product: field.productId }[kind];
+}
+
+export function addStockCountUnits(form: StockForm, references: StockReference[]): StockForm {
+  const byReference = new Map(references.map(reference => [`${reference.kind}:${reference.id}`, reference]));
+  return { ...form, sections: form.sections.map(section => ({
+    ...section, fields: section.fields.map(field => {
+      if (field.unitMode !== "choice") return field;
+      const key = field.productId ? `product:${field.productId}` : `item:${field.itemId}`;
+      const reference = byReference.get(key);
+      return { ...field, countUnits: [...new Set([...(field.uom ? [field.uom] : []), ...(reference?.units ?? [])])] };
+    }),
+  })) };
+}
 
 function object(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new ItemError(`${label} diperlukan`);
@@ -49,27 +67,41 @@ export function parseStockForm(value: unknown): StockFormInput {
       if (field.type !== "quantity" && field.type !== "boolean") throw new ItemError("Pilih angka atau Ya/Tidak");
       if (typeof field.required !== "boolean") throw new ItemError("Status wajib diisi tidak valid");
       const ref = (value: unknown) => value == null || value === "" ? null : text(value, "Referensi katalog", 200);
-      const itemId = ref(field.itemId), baseId = ref(field.baseId);
-      if (itemId && baseId) throw new ItemError("Pilih satu referensi Item atau Base");
+      const itemId = ref(field.itemId), baseId = ref(field.baseId), productId = ref(field.productId);
+      if ([itemId, baseId, productId].filter(Boolean).length > 1) throw new ItemError("Pilih satu referensi katalog");
+      if (productId && field.type !== "quantity") throw new ItemError("Hitungan Product harus menggunakan jawaban angka");
+      const mode = field.unitMode;
+      if (mode != null && ((mode !== "main" && mode !== "choice") || field.type !== "quantity" || !(itemId || productId))) {
+        throw new ItemError("Pilih satuan dari Item atau Product yang dihitung");
+      }
       return { id, name: text(field.name, "Nama pertanyaan", 200), type: field.type,
         uom: field.type === "quantity" ? text(field.uom, "Satuan", 40) : null,
-        note: text(field.note ?? "", "Catatan", 300, false), required: field.required, itemId, baseId };
+        note: text(field.note ?? "", "Catatan", 300, false), required: field.required, itemId, baseId,
+        ...(productId ? { productId } : {}), ...(mode ? { unitMode: mode } : {}) };
     });
     return { id, name: text(section.name, "Nama bagian", 100), note: text(section.note ?? "", "Instruksi", 1000, false), fields };
   });
   if (fieldIds.size > 200) throw new ItemError("Maksimal 200 pertanyaan per formulir");
   return { name: text(input.name, "Nama formulir", 100), active: input.active, sections };
 }
-export function parseFormEntry(value: unknown, form?: StockForm): StockFormEntry {
+export function parseFormEntry(value: unknown, form?: StockForm, managerName?: string): StockFormEntry {
   const input = object(value, "Data stock opname");
   const id = parseStockUuid(input.id, "ID pengiriman"), storeId = parseStockUuid(input.storeId, "Toko"), formId = parseStockUuid(input.formId, "Formulir");
   const revision = parseFormRevision(input.revision);
-  if (!COUNTERS.includes(input.countedBy as typeof COUNTERS[number])) throw new ItemError("Pilih nama yang melakukan stock opname");
+  if (managerName === undefined && !COUNTERS.includes(input.countedBy as typeof COUNTERS[number])) throw new ItemError("Pilih nama yang melakukan stock opname");
   const raw = object(input.answers, "Jawaban");
   if (!Object.keys(raw).length || Object.keys(raw).length > 200) throw new ItemError("Isi pertanyaan yang tersedia pada formulir");
   const answers: StockFormEntry["answers"] = {};
   for (const [id, answer] of Object.entries(raw)) {
     key(id);
+    if (answer !== null && typeof answer === "object" && !Array.isArray(answer)) {
+      const counted = answer as Record<string, unknown>;
+      if (typeof counted.quantity !== "number" || !Number.isFinite(counted.quantity) || counted.quantity < 0 || counted.quantity > 1e12) {
+        throw new ItemError("Jumlah hitungan tidak valid");
+      }
+      answers[id] = { quantity: counted.quantity, unit: text(counted.unit, "Satuan", 40) };
+      continue;
+    }
     if (answer !== null && typeof answer !== "boolean" && (typeof answer !== "number" || !Number.isFinite(answer) || answer < 0 || answer > 1e12)) throw new ItemError("Jawaban harus berupa angka, Ya/Tidak, atau kosong");
     answers[id] = answer as number | boolean | null;
   }
@@ -80,12 +112,17 @@ export function parseFormEntry(value: unknown, form?: StockForm): StockFormEntry
     for (const field of fields) {
       const answer = answers[field.id];
       if (answer == null) { if (field.required) throw new ItemError(`Isi ${field.name}`); }
-      else if (field.type === "boolean" ? typeof answer !== "boolean" : typeof answer !== "number") throw new ItemError(`Jawaban ${field.name} tidak valid`);
+      else if (typeof answer === "object") {
+        if (field.unitMode !== "choice" || field.type !== "quantity" ||
+            ![field.uom, ...(field.countUnits ?? [])].includes(answer.unit)) {
+          throw new ItemError(`Satuan ${field.name} tidak valid`);
+        }
+      } else if (field.type === "boolean" ? typeof answer !== "boolean" : typeof answer !== "number") throw new ItemError(`Jawaban ${field.name} tidak valid`);
     }
   }
   if (!Object.values(answers).some(value => value !== null)) throw new ItemError("Isi setidaknya satu jawaban");
-  // Client timestamps, labels, references, units and submitter identities are never trusted.
-  return { id, storeId, formId, revision, countedBy: input.countedBy as string, answers };
+  // Catalogue choices are checked again against the saved form on submission.
+  return { id, storeId, formId, revision, countedBy: managerName ?? input.countedBy as string, answers };
 }
 export function originalStockSections(): StockFormSection[] {
   return [

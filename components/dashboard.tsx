@@ -45,8 +45,9 @@ export function Dashboard({ initialData, initialMode = "live", initialNow, user 
   const saleLabels = mode === "monthly" ? currentReport?.daily.map((day) => String(Number(day.date.slice(8)))) || [] : hours.map((hour) => `${String(hour).padStart(2, "0")}:00`);
   const isToday = mode !== "monthly" && selectedDate === clock.date;
   const feedMatches = data.store.id === storeId && data.date === selectedDate;
+  const hasImportedReceipts = feedMatches && data.recentTransactions.some(receipt => receipt.receiptNumber === null);
   const syncAge = feedMatches && data.lastSyncedAt ? Math.max(0, (now - Date.parse(data.lastSyncedAt)) / 1000) : null;
-  const syncText = mode !== "live" ? "Historical view" : !feedMatches ? "Loading…" : data.source === "demo" ? "Sample data" : syncAge === null ? "No successful sync yet" : syncAge < 60 ? `Synced ${Math.floor(syncAge)}s ago` : syncAge < 3600 ? `Synced ${Math.floor(syncAge / 60)}m ago` : `Synced ${Math.floor(syncAge / 3600)}h ago`;
+  const syncText = mode !== "live" ? "Historical view" : !feedMatches ? "Loading…" : data.source === "demo" ? "Sample data" : hasImportedReceipts ? "Includes Excel imports" : syncAge === null ? "No successful sync yet" : syncAge < 60 ? `Synced ${Math.floor(syncAge)}s ago` : syncAge < 3600 ? `Synced ${Math.floor(syncAge / 60)}m ago` : `Synced ${Math.floor(syncAge / 3600)}h ago`;
 
   useEffect(() => {
     const element = heading.current;
@@ -142,12 +143,14 @@ export function Dashboard({ initialData, initialMode = "live", initialNow, user 
     const next = data.stores.find((store) => store.id === id);
     if (next) { const today = businessClock(next.timeZone).date; setStoreId(next.id); setDate(mode === "live" || date > today ? today : date); setError(null); setReportError(null); }
   }} status={<span className={styles.sync}><i className={mode === "live" && (syncAge === null || syncAge > 60) && data.source !== "demo" ? styles.staleDot : ""} />{syncText}</span>}>
-    <main><div className={styles.heading} ref={heading}><h1 className={styles.dashboardTitle}>{store.name.replace(/^Sarkop\s+/i, "")} | Dashboard</h1><div className={styles.periodControls}><div className={styles.tabs} role="tablist" aria-label="Dashboard view">{(["live", "daily", "monthly"] as const).map((view) => <button type="button" key={view} id={`view-${view}`} role="tab" aria-selected={mode === view} aria-controls="dashboard-view" onClick={() => changeMode(view)}>{view === "live" && <i className={styles.liveDot} aria-hidden="true" />}{view[0].toUpperCase() + view.slice(1)}</button>)}</div>
+    <main><div className={styles.heading} ref={heading}><h1 className={styles.dashboardTitle}>{store.name.replace(/^Sarkop\s+/i, "")} | Dashboard</h1><div className={styles.headingControls}><div className={styles.periodControls}><div className={styles.tabs} role="tablist" aria-label="Dashboard view">{(["live", "daily", "monthly"] as const).map((view) => <button type="button" key={view} id={`view-${view}`} role="tab" aria-selected={mode === view} aria-controls="dashboard-view" onClick={() => changeMode(view)}>{view === "live" && <i className={styles.liveDot} aria-hidden="true" />}{view[0].toUpperCase() + view.slice(1)}</button>)}</div>
       <div className={styles.calendar}>
         {mode !== "live" && <button className={styles.periodArrow} type="button" aria-label={mode === "monthly" ? "Previous month" : "Previous day"} title={mode === "monthly" ? "Previous month" : "Previous day"} onClick={() => movePeriod(-1)}><Icon name="chevronLeft" /></button>}
         <label><span className="sr-only">{mode === "monthly" ? "Month" : "Business date"}</span><input type={mode === "monthly" ? "month" : "date"} value={mode === "monthly" ? selectedDate.slice(0, 7) : selectedDate} max={mode === "monthly" ? clock.date.slice(0, 7) : clock.date} onChange={(event) => { if (!event.target.value) return; const next = mode === "monthly" ? `${event.target.value}-01` : event.target.value; if (mode === "live" && next !== clock.date) setMode("daily"); setDate(next); setError(null); setReportError(null); }} /></label>
         {mode !== "live" && <button className={styles.periodArrow} type="button" aria-label={mode === "monthly" ? "Next month" : "Next day"} title={mode === "monthly" ? "Next month" : "Next day"} disabled={mode === "monthly" ? selectedDate.slice(0, 7) >= clock.date.slice(0, 7) : selectedDate >= clock.date} onClick={() => movePeriod(1)}><Icon name="chevronRight" /></button>}
-      </div><button className={styles.refresh} type="button" aria-label="Refresh dashboard" title="Refresh dashboard" disabled={loading} onClick={() => setRefreshKey((key) => key + 1)}><Icon name="refresh" /></button></div></div>
+      </div><button className={styles.refresh} type="button" aria-label="Refresh dashboard" title="Refresh dashboard" disabled={loading} onClick={() => setRefreshKey((key) => key + 1)}><Icon name="refresh" /></button></div>
+      <Link className={styles.uploadLink} href="/transactions/import" aria-label="Upload Palu Kasirpintar reports"><Icon name="upload" />Upload</Link>
+    </div></div>
       {data.source === "demo" && <div className={styles.notice}>Sample data · connect Supabase and sync transactions to see live sales.</div>}
       {error && <div className={styles.error} role="alert">{error}</div>}
       {reportError && <div className={styles.notice} role="status">Period details unavailable: {reportError} <button type="button" onClick={() => setRefreshKey((key) => key + 1)}>Retry</button></div>}

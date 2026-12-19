@@ -10,6 +10,7 @@
 .pageHeading h1 { margin:0; font-size:var(--page-heading-size,27px); line-height:1.2; font-weight:var(--page-heading-weight,650); letter-spacing:var(--page-heading-spacing,-.8px); }
 .breadcrumb { display:flex; align-items:center; gap:8px; margin:0 0 10px; color:var(--muted); font-size:.77rem; }
 .breadcrumb button { border:0; background:none; padding:2px; color:var(--ink); }
+.breadcrumb a { margin-inline-start:auto; color:var(--ink); }
 .editor { --editor-padding-inline:20px; --editor-heading-top:var(--shell-top, 19px); --editor-heading-clearance:64px; padding:18px var(--editor-padding-inline); background:var(--surface); border:1px solid var(--line); border-radius:12px; }
 .editor fieldset { min-width:0; padding:0; margin:0; border:0; }
 .editor > fieldset:has(> .editorHeading)::before {

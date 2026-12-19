@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     const session = await requireItemManager();
     let result;
     if (request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data;")) {
-      const { input, details } = await readPricedReceiving(request);
+      const { input, details } = await readPricedReceiving(request, session.username);
       result = await saveReceiving(input, session.username, details);
     } else {
       result = await saveReceiving(parseReceiving(await readItemBody(request)), session.username);

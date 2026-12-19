@@ -17,7 +17,7 @@ export interface PosTransaction {
   nama_diskon?: string;
   pajak?: number;
   kode: string;
-  no_struk: number;
+  no_struk: number | null;
   timestamp: string;
   tipe_pembayaran: string;
 }

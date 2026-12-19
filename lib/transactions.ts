@@ -9,7 +9,7 @@ import type {
 
 type TransactionRow = {
   transaction_code: string;
-  receipt_number: number;
+  receipt_number: number | null;
   business_date: string;
   occurred_at: string;
   subtotal: number;
@@ -98,7 +98,7 @@ export async function getTransactionsPage(
   );
   const transactions: TransactionReceipt[] = rows.map((row) => ({
     transactionCode: row.transaction_code,
-    receiptNumber: Number(row.receipt_number),
+    receiptNumber: row.receipt_number == null ? null : Number(row.receipt_number),
     businessDate: date,
     occurredAt: row.occurred_at,
     subtotal: Number(row.subtotal),

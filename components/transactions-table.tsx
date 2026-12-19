@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState } from "react";
 import type { TransactionPage } from "@/lib/analytics/types";
 import { receiptDiscount } from "@/lib/analytics/pricing";
@@ -60,7 +61,7 @@ export function TransactionsTable({ initialData }: { initialData: TransactionPag
 
   return (
     <main className="shell transactions-shell">
-      <header className="subpage-header"><div><p className="eyebrow">Dashboard</p><h1>Transactions</h1></div></header>
+      <header className="subpage-header"><div><p className="eyebrow">Dashboard</p><h1>Transactions</h1></div><Link href="/transactions/import">Import Kasirpintar</Link></header>
 
       <section className="transaction-filters" aria-label="Transaction filters">
         <label>
@@ -111,7 +112,7 @@ export function TransactionsTable({ initialData }: { initialData: TransactionPag
               const discount = receiptDiscount(transaction.subtotal, transaction.grandTotal, transaction.discountAmount);
               return <tr key={transaction.transactionCode} className={discount > 0 ? "transaction-discounted" : undefined}>
                 <td>
-                  <strong>#{transaction.receiptNumber}</strong>
+                  <strong>{transaction.receiptNumber === null ? transaction.transactionCode : `#${transaction.receiptNumber}`}</strong>
                   {discount > 0 && <span className="discount-badge">{transaction.subtotal > 0 && discount >= transaction.subtotal ? "100% discount" : "Discount applied"}</span>}
                   <small>{transaction.transactionCode}</small>
                 </td>

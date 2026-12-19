@@ -17,8 +17,9 @@ export function AppShell({ children, stores, storeId, onStoreChange, user, statu
   const [open, setOpen] = useState<"inventory" | "catalogue" | "staffing" | "account" | "notifications" | null>(null);
   const nav = useRef<HTMLElement>(null);
   const selected = storeId || search.get("store") || stores[0]?.id || "";
-  const catalogue = ["/items", "/bases", "/products", "/menu"].some(path => pathname === path || pathname.startsWith(path + "/"));
-  const inventory = pathname.startsWith("/stock-opname") || pathname === "/receiving";
+  const catalogue = ["/items", "/bases", "/products", "/menu", "/categories"].some(path => pathname === path || pathname.startsWith(path + "/"));
+  const inventory = ["/operations", "/adjustments", "/receiving", "/stock-opname"]
+    .some((path) => pathname === path || pathname.startsWith(path + "/"));
   useEffect(() => { setOpen(null); }, [pathname]);
   useEffect(() => {
     if (!open) return;
@@ -37,10 +38,22 @@ export function AppShell({ children, stores, storeId, onStoreChange, user, statu
     <div className={styles.body}>
       <nav className={styles.sidebar} aria-label="Main navigation" ref={nav}>
         <Link href={href("/")} className={`${styles.navButton} ${pathname === "/" || pathname === "/transactions" ? styles.activeNav : ""}`} aria-label="Dashboard" aria-current={pathname === "/" ? "page" : undefined} title="Dashboard"><Icon name="chart" /></Link>
-        <div className={styles.navGroup}><button className={`${styles.navButton} ${inventory ? styles.activeNav : ""}`} aria-label="Inventory" title="Inventory" aria-expanded={open === "inventory"} aria-controls="inventory-navigation" onClick={() => setOpen(open === "inventory" ? null : "inventory")}><Icon name="boxes" /></button>{open === "inventory" && <div className={styles.flyout} id="inventory-navigation"><strong>Inventory</strong><span className={styles.futureNav}>Overview <small>Coming later</small></span><Link href={href("/stock-opname")} aria-current={pathname === "/stock-opname" ? "page" : undefined}>Stock opname</Link><Link href={href("/receiving")} aria-current={pathname === "/receiving" ? "page" : undefined}>Receiving</Link></div>}</div>
+        <div className={styles.navGroup}>
+          <button className={`${styles.navButton} ${inventory ? styles.activeNav : ""}`} aria-label="Inventory" title="Inventory" aria-expanded={open === "inventory"} aria-controls="inventory-navigation" onClick={() => setOpen(open === "inventory" ? null : "inventory")}><Icon name="boxes" /></button>
+          {open === "inventory" && <div className={styles.flyout} id="inventory-navigation">
+            <strong>Inventory</strong>
+            <div className={styles.submenu}>
+              <span className={styles.futureNav} aria-disabled="true">Overview <small>Coming later</small></span>
+              {[
+                ["/operations", "Operations"], ["/adjustments", "Adjustments"], ["/receiving", "Receiving"], ["/stock-opname", "Stock Opname"],
+              ].map(([path, label]) => <Link key={path} href={href(path)} aria-current={pathname === path || pathname.startsWith(path + "/") ? "page" : undefined}
+                onClick={() => setOpen(null)}>{label}</Link>)}
+            </div>
+          </div>}
+        </div>
         <button className={styles.navButton} disabled aria-label="Purchasing, coming later" title="Purchasing · coming later"><Icon name="cart" /></button>
-        <div className={styles.navGroup}><button className={`${styles.navButton} ${catalogue ? styles.activeNav : ""}`} aria-label="Catalogue" title="Catalogue" aria-expanded={open === "catalogue"} aria-controls="catalogue-navigation" onClick={() => setOpen(open === "catalogue" ? null : "catalogue")}><Icon name="book" /></button>{open === "catalogue" && <div className={styles.flyout} id="catalogue-navigation"><strong>Catalogue</strong>{["Items", "Products", "Menu"].map((label) => <Link key={label} href={href(`/${label.toLowerCase()}`)} aria-current={pathname === `/${label.toLowerCase()}` ? "page" : undefined} onClick={event=>{setOpen(null);const path="/"+label.toLowerCase();if(pathname===path&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey)window.dispatchEvent(new CustomEvent("catalogue:show-list",{detail:{path}}));}}>{label}</Link>)}</div>}</div>
-        <div className={`${styles.navGroup} ${styles.staffingGroup}`}><button className={`${styles.navButton} ${styles.placeholderNav}`} aria-label="Staffing" title="Staffing · coming later" aria-expanded={open === "staffing"} aria-controls="staffing-navigation" onClick={() => setOpen(open === "staffing" ? null : "staffing")}><Icon name="people" /></button>{open === "staffing" && <div className={styles.flyout} id="staffing-navigation"><strong>Staffing</strong>{["Overview", "Staff Management", "Scheduling", "Activities", "Pengaturan"].map((label) => <span key={label} className={styles.futureNav} aria-disabled="true">{label}</span>)}</div>}</div>
+        <div className={styles.navGroup}><button className={`${styles.navButton} ${catalogue ? styles.activeNav : ""}`} aria-label="Catalogue" title="Catalogue" aria-expanded={open === "catalogue"} aria-controls="catalogue-navigation" onClick={() => setOpen(open === "catalogue" ? null : "catalogue")}><Icon name="book" /></button>{open === "catalogue" && <div className={styles.flyout} id="catalogue-navigation"><strong>Catalogue</strong><div className={styles.submenu}>{["Items", "Products", "Menu", "Categories"].map((label) => <Link key={label} href={href(`/${label.toLowerCase()}`)} aria-current={pathname === `/${label.toLowerCase()}` ? "page" : undefined} onClick={event=>{setOpen(null);const path="/"+label.toLowerCase();if(pathname===path&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey)window.dispatchEvent(new CustomEvent("catalogue:show-list",{detail:{path}}));}}>{label}</Link>)}</div></div>}</div>
+        <div className={`${styles.navGroup} ${styles.staffingGroup}`}><button className={`${styles.navButton} ${styles.placeholderNav}`} aria-label="Staffing" title="Staffing · coming later" aria-expanded={open === "staffing"} aria-controls="staffing-navigation" onClick={() => setOpen(open === "staffing" ? null : "staffing")}><Icon name="people" /></button>{open === "staffing" && <div className={styles.flyout} id="staffing-navigation"><strong>Staffing</strong><div className={styles.submenu}>{["Overview", "Staff Management", "Scheduling", "Activities", "Pengaturan"].map((label) => <span key={label} className={styles.futureNav} aria-disabled="true">{label}</span>)}</div></div>}</div>
         <button className={styles.navButton} disabled aria-label="Finance, coming later" title="Finance · coming later"><span className={styles.financeIcon} aria-hidden="true">Rp</span></button>
         <Link href="/settings" className={`${styles.navButton} ${pathname === "/settings" ? styles.activeNav : ""}`} aria-label="Settings" title="Settings"><Icon name="settings" /></Link>
         <div className={styles.sidebarSpace} />

@@ -13,5 +13,5 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   try { catalog = await loadCatalog(); } catch (error) { initialError = error instanceof Error ? error.message : "Could not load products"; }
   const params=await searchParams;
   const message=params.saved==="recipe"?"Recipe saved.":params.saved==="product"?"Product saved.":null;
-  return <Products key={params.edit??""} initialCatalog={catalog} initialError={initialError} initialMessage={message} startCreating={params.create === "1"} initialProductId={params.edit} />;
+  return <Products key={params.edit??""} initialCatalog={catalog} initialError={initialError} initialMessage={message} startCreating={params.create === "1"} />;
 }

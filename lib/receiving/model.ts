@@ -4,7 +4,7 @@ import { EMPLOYEE_NAMES, type EmployeeName } from "@/lib/operations/employees";
 // Operational catalog projection: no prices or supplier details are sent to the form.
 export type ReceivingItem = { id: string; name: string; baseUom: BaseUnit; purchaseUnitName: string; updatedAt: string; units?: { name: string; isActive: boolean }[] };
 export type ReceivingLineInput = { itemId: string; quantity: number; uom: string; itemUpdatedAt: string };
-export type ReceivingInput = { id: string; storeId: string; receivedBy: EmployeeName; lines: ReceivingLineInput[] };
+export type ReceivingInput = { id: string; storeId: string; receivedBy: string; lines: ReceivingLineInput[] };
 export const RECEIVING_PHOTOS = { receipt: "Nota pembelian", goods: "Barang diterima" } as const;
 export type ReceivingPhoto = keyof typeof RECEIVING_PHOTOS;
 export const MAX_RECEIVING_PHOTO_BYTES = 800_000;
@@ -43,12 +43,12 @@ export function parseReceivingUuid(value: unknown, label: string): string {
   if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw new ItemError(`${label} tidak valid`);
   return value;
 }
-export function parseReceiving(value: unknown): ReceivingInput {
+export function parseReceiving(value: unknown, managerName?: string): ReceivingInput {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new ItemError("Data receiving diperlukan");
   const input = value as Record<string, unknown>;
   const id = parseReceivingUuid(input.id, "ID penerimaan");
   const storeId = parseReceivingUuid(input.storeId, "Toko");
-  if (!EMPLOYEE_NAMES.includes(input.receivedBy as EmployeeName)) throw new ItemError("Pilih nama penerima barang");
+  if (managerName === undefined && !EMPLOYEE_NAMES.includes(input.receivedBy as EmployeeName)) throw new ItemError("Pilih nama penerima barang");
   if (!Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > 100) throw new ItemError("Tambahkan 1 sampai 100 barang");
   const seen = new Set<string>();
   const lines = input.lines.map((value, index): ReceivingLineInput => {
@@ -64,5 +64,5 @@ export function parseReceiving(value: unknown): ReceivingInput {
     const uom = row.uom.trim();
     return { itemId, quantity: row.quantity, uom: (BASE_UNITS as readonly string[]).includes(uom.toLowerCase()) ? uom.toLowerCase() : uom, itemUpdatedAt: row.itemUpdatedAt };
   });
-  return { id, storeId, receivedBy: input.receivedBy as EmployeeName, lines };
+  return { id, storeId, receivedBy: managerName ?? input.receivedBy as EmployeeName, lines };
 }

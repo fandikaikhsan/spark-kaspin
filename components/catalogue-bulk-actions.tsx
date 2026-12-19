@@ -11,12 +11,14 @@ export function applyCatalogueChange<T extends Row>(rows:T[],ids:Set<string>,act
   return action==="delete"?rows.filter(row=>!ids.has(row.id)):rows.map(row=>ids.has(row.id)?{...row,isActive:false}:row);
 }
 
-export function useCatalogueBulkActions({rows,pageRows,queryKey,endpoint,onStart,onApplied,refresh,responseError}:{
+export function useCatalogueBulkActions({rows,pageRows,queryKey,endpoint,onStart,onApplied,refresh,responseError,deleteOptions,allowArchive=true}:{
   rows:Row[];pageRows:Row[];queryKey:string;endpoint:string;
   onStart:()=>void;
   onApplied:(ids:Set<string>,action:Action)=>void;
   refresh:()=>Promise<unknown>;
   responseError:(response:Response)=>Promise<string>;
+  deleteOptions?:(row:Row)=>RequestInit;
+  allowArchive?:boolean;
 }) {
   const [selection,setSelection]=useState(()=>({queryKey,ids:new Set<string>()}));
   const [busy,setBusy]=useState(false);
@@ -25,7 +27,7 @@ export function useCatalogueBulkActions({rows,pageRows,queryKey,endpoint,onStart
   const selectedIds=selection.queryKey===queryKey?selection.ids:new Set<string>();
   const selected=rows.filter(row=>selectedIds.has(row.id));
   const selectedOnPage=pageRows.filter(row=>selectedIds.has(row.id)).length;
-  const canArchive=selected.some(row=>row.isActive!==false);
+  const canArchive=allowArchive&&selected.some(row=>row.isActive!==false);
 
   function toggle(ids:string[],checked:boolean) {
     setSelection(previous=>{
@@ -51,7 +53,7 @@ export function useCatalogueBulkActions({rows,pageRows,queryKey,endpoint,onStart
       try {
         const response=await fetch(`${endpoint}/${encodeURIComponent(row.id)}`,action==="archive"
           ?{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})}
-          :{method:"DELETE"});
+          :{method:"DELETE",...deleteOptions?.(row)});
         if(!response.ok)throw new Error(await responseError(response));
         successful.add(row.id);
       } catch(error) {
@@ -69,7 +71,7 @@ export function useCatalogueBulkActions({rows,pageRows,queryKey,endpoint,onStart
   }
 
   return {
-    count:selected.length,canArchive,busy,result,run,
+    count:selected.length,canArchive,allowArchive,busy,result,run,
     clear:()=>setSelection({queryKey,ids:new Set()}),
     pageCheckbox:{checked:pageRows.length>0&&selectedOnPage===pageRows.length,mixed:selectedOnPage>0&&selectedOnPage<pageRows.length,
       disabled:!pageRows.length,onChange:(checked:boolean)=>toggle(pageRows.map(row=>row.id),checked)},
@@ -88,8 +90,10 @@ export function CatalogueCheckbox({label,checked,mixed=false,disabled,onChange,c
   </div>;
 }
 
-export function CatalogueBulkActions({selection,disabled}:{selection:ReturnType<typeof useCatalogueBulkActions>;disabled:boolean}) {
-  const {count,canArchive,busy,clear,result,run}=selection;
+export function CatalogueBulkActions({selection,disabled,deleteDescription="Deletion is permanent. Entries protected by catalogue rules will stay in the catalogue."}:{
+  selection:ReturnType<typeof useCatalogueBulkActions>;disabled:boolean;deleteDescription?:string;
+}) {
+  const {count,canArchive,allowArchive,busy,clear,result,run}=selection;
   const dialog=useRef<HTMLDialogElement>(null);
   const titleId=useId();
   const [confirming,setConfirming]=useState(false);
@@ -98,7 +102,7 @@ export function CatalogueBulkActions({selection,disabled}:{selection:ReturnType<
   return <>
     {(count>0||busy)&&<div className={bulkStyles.bar} role="group" aria-label="Selection actions">
       <span role="status">{count} selected{busy&&" · Updating…"}</span>
-      <button type="button" className={styles.secondary} disabled={disabled||!canArchive} onClick={()=>void run("archive")}>Archive</button>
+      {allowArchive&&<button type="button" className={styles.secondary} disabled={disabled||!canArchive} onClick={()=>void run("archive")}>Archive</button>}
       <button type="button" className={styles.deleteButton} disabled={disabled||!count} onClick={()=>setConfirming(true)}>Delete</button>
       <button type="button" className={styles.clearFilters} disabled={disabled||!count} onClick={clear}>Clear selection</button>
     </div>}
@@ -108,7 +112,7 @@ export function CatalogueBulkActions({selection,disabled}:{selection:ReturnType<
     </div>}
     {confirming&&<dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId} onClose={()=>setConfirming(false)}>
       <h2 id={titleId}>Delete {count} selected {count===1?"entry":"entries"}?</h2>
-      <p>Deletion is permanent. Entries protected by catalogue rules will stay in the catalogue.</p>
+      <p>{deleteDescription}</p>
       <div className={styles.buttons}>
         <button type="button" autoFocus className={styles.secondary} onClick={()=>dialog.current?.close()}>Cancel</button>
         <button type="button" className={styles.deleteButton} disabled={disabled||!count} onClick={()=>{dialog.current?.close();void run("delete");}}>Delete</button>

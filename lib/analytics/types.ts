@@ -27,7 +27,7 @@ export type TransactionItem = {
 
 export type TransactionReceipt = {
   transactionCode: string;
-  receiptNumber: number;
+  receiptNumber: number | null;
   businessDate: string;
   occurredAt: string;
   subtotal: number;

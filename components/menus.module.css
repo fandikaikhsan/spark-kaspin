@@ -1,6 +1,5 @@
 .quantityRow { display:grid; grid-template-columns:minmax(0,1fr) minmax(90px,.5fr); gap:6px; }
 .categoryCreate,.codeCell { display:flex; align-items:center; gap:6px; min-width:0; }
-.productLink { margin-left:auto; font-size:.72rem; color:var(--muted); }
 .categoryCreate { margin-top:6px; }
 .categoryCreate input { flex:1; }
 .pricingFields,.channelFields { display:grid; gap:10px; }

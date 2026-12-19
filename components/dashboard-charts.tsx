@@ -16,7 +16,7 @@ export const sum = (values: number[]) => values.reduce((total, value) => total +
 export const hours = BUSINESS_HOURS;
 export const dateLabel = (date: string, options?: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", options || { day: "numeric", month: "short" }).format(new Date(`${date}T12:00:00Z`));
 
-type IconName = "chart" | "boxes" | "cart" | "book" | "people" | "settings" | "logout" | "bell" | "pin" | "refresh" | "package" | "receipt" | "wallet" | "plus" | "chevronLeft" | "chevronRight" | "filter" | "sort";
+type IconName = "chart" | "boxes" | "cart" | "book" | "people" | "settings" | "logout" | "bell" | "pin" | "refresh" | "package" | "receipt" | "wallet" | "plus" | "chevronLeft" | "chevronRight" | "filter" | "sort" | "upload";
 export function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
     chart: <path d="M4 4v16h16M7 14l4-5 4 3 5-7" />,
@@ -32,6 +32,7 @@ export function Icon({ name }: { name: IconName }) {
     chevronRight: <path d="m10 6 6 6-6 6" />,
     filter: <path d="M4 5h16l-6 7v5l-4 2v-7Z" />,
     sort: <path d="M7 19V5m-3 3 3-3 3 3m5-3v14m-3-3 3 3 3-3" />,
+    upload: <path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4" />,
     pin: <><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2" /></>,
     refresh: <><path d="M20.2 8.2a8.5 8.5 0 1 0 .1 7.3" strokeWidth="2.6"/><path d="m21 3-7 7 7 1V3Z" fill="currentColor" stroke="none"/></>,
     package: <path d="m12 2 9 5-9 5-9-5 9-5ZM3 7v10l9 5 9-5V7M12 12v10M7 5l9 5" />,
@@ -147,7 +148,7 @@ export function ReceiptCard({ transaction, timeZone, isNew }: { transaction: Tra
   const discount = receiptDiscount(transaction.subtotal, transaction.grandTotal, transaction.discountAmount);
   const percent = transaction.subtotal > 0 ? discount / transaction.subtotal * 100 : 0;
   return <article className={`receipt-card ${discount > 0 ? "receipt-discounted" : ""} ${isNew ? "is-new" : ""}`}><div className="receipt-pin" aria-hidden="true" />{isNew && <span className="new-receipt-label">New order</span>}
-    <div className="receipt-heading"><div><span>Receipt</span><strong>#{transaction.receiptNumber}</strong></div><time dateTime={transaction.occurredAt}>{new Intl.DateTimeFormat("en-GB", { timeZone, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(transaction.occurredAt))}</time></div>
+    <div className="receipt-heading"><div><span>{transaction.receiptNumber === null ? "Imported receipt" : "Receipt"}</span><strong>{transaction.receiptNumber === null ? transaction.transactionCode : `#${transaction.receiptNumber}`}</strong></div><time dateTime={transaction.occurredAt}>{new Intl.DateTimeFormat("en-GB", { timeZone, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(transaction.occurredAt))}</time></div>
     {discount > 0 && <span className="discount-badge">{percent >= 99.995 ? "100% discount" : "Discount applied"}</span>}
     <div className="receipt-rule" /><ul className="receipt-items">{transaction.items.map((item) => <li key={item.lineNumber}><span><b>{number.format(item.quantity)}×</b> {item.itemName}</span><strong>{money(item.grossSales)}</strong></li>)}</ul>
     <div className="receipt-rule" />{discount > 0 && <div className="receipt-breakdown"><div><span>Subtotal</span><strong>{money(transaction.subtotal)}</strong></div><div className="receipt-discount"><span>Discount ({number.format(percent)}%)<small>{transaction.discountName || "POS discount / reduction"}</small></span><strong>−{money(discount)}</strong></div>{transaction.taxAmount != null && transaction.taxAmount !== 0 && <div><span>Tax</span><strong>{money(transaction.taxAmount)}</strong></div>}</div>}<div className="receipt-total"><span>Total</span><strong>{money(transaction.grandTotal)}</strong></div><p className="receipt-payment">{transaction.paymentType}</p>

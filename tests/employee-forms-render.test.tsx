@@ -7,8 +7,15 @@ import { originalStockSections, ORIGINAL_STOCK_FORM_ID, type StockForm } from "@
 const stores:Store[]=[{id:"00000000-0000-4000-8000-000000000001",name:"Sarkop Palu",timeZone:"Asia/Makassar",utcOffset:"+08:00",active:true,isDefault:true}];
 const form:StockForm={id:ORIGINAL_STOCK_FORM_ID,name:"Daily stock opname",active:true,revision:1,updatedAt:"2026-11-04T00:00:00Z",sections:originalStockSections()};
 describe("Standalone employee forms",()=>{
-  it("renders a stock form without navigation/history/manual time, with a progress bar and final Selesai",()=>{
+  it("shows Mulai Hitung before exposing the counting questions",()=>{
     const html=renderToStaticMarkup(<StockOpnamePage stores={stores} initialForms={[form]} initialFormId={form.id} initialError={null}/>);
+    expect(html).toContain(">Mulai Hitung</button>");
+    expect(html).not.toContain('role="progressbar"');
+    expect(html).not.toContain("Kemiri");
+    expect(html).not.toContain(">Selesai</button>");
+  });
+  it("renders the stock questions, progress bar and final Selesai in the form preview",()=>{
+    const html=renderToStaticMarkup(<StockOpnamePage stores={stores} initialForms={[form]} initialFormId={form.id} initialError={null} preview/>);
     expect(html).toContain('role="progressbar"');expect(html).toContain('aria-valuemax="40"');
     expect(html).toContain("Untuk menentukan jumlah prep besok.");expect(html).toContain("Hitung dan isi sesuai satuan.");
     expect(html).toContain(">Selesai</button>");

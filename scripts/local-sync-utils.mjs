@@ -63,7 +63,8 @@ FROM public.pos_transactions p WHERE p.store_id=t.store_id AND p.transaction_cod
 INSERT INTO public.stores (${STORE_COLUMNS})
 SELECT id,name,time_zone,utc_offset,false,active,created_at,updated_at FROM mirror_stores
 ON CONFLICT (id) DO NOTHING;
-${full ? "DELETE FROM public.pos_transaction_items;\nDELETE FROM public.pos_transactions;" : `DELETE FROM public.pos_transaction_items i USING mirror_transactions t WHERE i.store_id=t.store_id AND i.transaction_code=t.transaction_code;`}
+${full ? "DELETE FROM public.pos_transactions WHERE receipt_number IS NOT NULL;" : ""}
+DELETE FROM public.pos_transaction_items i USING mirror_transactions t WHERE i.store_id=t.store_id AND i.transaction_code=t.transaction_code;
 INSERT INTO public.pos_transactions (${TRANSACTION_COLUMNS}) SELECT ${TRANSACTION_COLUMNS} FROM mirror_transactions
 ON CONFLICT (store_id,transaction_code) DO UPDATE SET
 receipt_number=excluded.receipt_number,business_date=excluded.business_date,business_hour=excluded.business_hour,

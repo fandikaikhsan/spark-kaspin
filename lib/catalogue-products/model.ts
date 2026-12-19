@@ -15,7 +15,7 @@ export function parseProductInput(value:unknown):ProductInput {
   const raw=value as Record<string,unknown>;
   const common=parseItemInput({...raw,cost:0,purchasing:undefined});
   const positive=(value:unknown,label:string)=>{if(typeof value!=="number"||!Number.isFinite(value)||value<1e-9||value>1e12)throw new ItemError(label+" must be positive and no more than 1 trillion");return value;};
-  if(typeof raw.trackStock!=="boolean")throw new ItemError("Choose whether to track stock");
+  if(typeof raw.trackStock!=="boolean")throw new ItemError("Choose whether to track physical stock");
   if(typeof raw.notes!=="string"||raw.notes.length>1000)throw new ItemError("Notes must be text, no more than 1,000 characters");
   const categoryId=raw.categoryId??null;
   if(categoryId!==null&&(typeof categoryId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(categoryId)))throw new ItemError("Choose an existing category");

@@ -18,6 +18,13 @@ begin
   if v_result->>'replayed'<>'false' or (select count(*) from public.receiving_lines where receiving_id=v_id)<>2 then raise exception 'Delivery not fully saved'; end if;
   if (select quantity from public.receiving_lines where receiving_id=v_id and item_id='QA-RECEIVING-WATER')<>1.5 then raise exception 'Fraction lost'; end if;
   if not exists(select 1 from public.receiving_lines where receiving_id=v_id and item_id='QA-RECEIVING-BEEF' and purchase_unit_name='pack' and purchase_conversion=500 and quantity=10) then raise exception 'Wrong catalog unit'; end if;
+  if not exists(select 1 from public.inventory_movements where receiving_id=v_id and store_id=v_store
+    and source_id=v_id::text and item_id='QA-RECEIVING-BEEF' and quantity_delta=5000 and main_unit='g') then
+    raise exception 'Receiving movement was not recorded in the Main Unit';
+  end if;
+  if not exists(select 1 from public.inventory_operations where store_id=v_store and source_id=v_id::text and kind='receiving' and reference like 'R-%') then
+    raise exception 'Receiving was not listed in Operations';
+  end if;
   select received_at into v_received from public.receivings where id=v_id;
   if v_received is null then raise exception 'Server receipt time missing'; end if;
   if (select count(*) from public.stock_opnames)<>v_before then raise exception 'Physical counts were overwritten'; end if;
@@ -62,6 +69,7 @@ begin
   end if;
   v_result:=public.submit_receiving(v_id,v_store,'Andi Salsa','qa-receiving',v_lines);
   if v_result->>'replayed'<>'true' then raise exception 'Retry created another delivery'; end if;
+  if (select count(*) from public.inventory_movements where receiving_id=v_id)<>2 then raise exception 'Retry duplicated movement lines'; end if;
   begin
     perform public.submit_receiving(v_id,v_store,'Chandra','qa-receiving',v_lines); raise exception 'Conflicting retry accepted';
   exception when unique_violation then null; end;
@@ -107,6 +115,7 @@ begin
   exception when check_violation then null; end;
   set constraints all deferred;
   if has_table_privilege('anon','public.receivings','select') or has_table_privilege('authenticated','public.receiving_lines','insert')
+    or has_table_privilege('anon','public.inventory_operations','select') or has_table_privilege('authenticated','public.inventory_movements','insert')
     or has_function_privilege('anon','public.submit_receiving(uuid,uuid,text,text,jsonb)','execute') then raise exception 'Public receiving access granted'; end if;
   delete from public.receivings where id=v_id;
   set constraints all immediate;

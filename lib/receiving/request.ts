@@ -1,7 +1,7 @@
 import { ItemError } from "@/lib/items/model";
 import { MAX_RECEIVING_NOTE_LENGTH, MAX_RECEIVING_PHOTO_BYTES, RECEIVING_PHOTOS, parseReceiving, parseReceivingRupiah, type ReceivingDetails, type ReceivingPhoto } from "./model";
 
-export async function readPricedReceiving(request: Request) {
+export async function readPricedReceiving(request: Request, managerName?: string) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) throw new ItemError("Kirim formulir dari halaman toko ini.", 403);
   const contentType = request.headers.get("content-type") ?? "";
@@ -34,7 +34,7 @@ export async function readPricedReceiving(request: Request) {
   } catch {
     throw new ItemError("Formulir tidak valid. Coba kirim kembali.");
   }
-  const input = parseReceiving(body);
+  const input = parseReceiving(body, managerName);
   const raw = body as { supplier?: unknown; note?: unknown; shipping?: unknown; tax?: unknown; lines: { lineTotal?: unknown }[] };
   const supplier = typeof raw.supplier === "string" ? raw.supplier.trim() || null : null;
   if ((supplier?.length ?? 0) > 120) throw new ItemError("Nama pemasok maksimal 120 karakter.");

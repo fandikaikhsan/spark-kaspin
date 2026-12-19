@@ -1,8 +1,9 @@
 import { requireItemManager, itemErrorResponse, readItemBody } from "@/lib/items/auth";
 import { ItemError } from "@/lib/items/model";
-import { createCatalogueCategory, listCatalogueCategories } from "@/lib/catalogue-categories";
+import { createCatalogueCategory, deleteCatalogueCategory, listCatalogueCategories, updateCatalogueCategory } from "@/lib/catalogue-categories";
 import { parseCategoryName } from "@/lib/products/model";
 import { createCategory, listCategories } from "@/lib/products/service";
+import { parseStockUuid } from "@/lib/stock-opname/model";
 export const dynamic = "force-dynamic";
 function categoryScope(request: Request) {
   const scope = new URL(request.url).searchParams.get("scope");
@@ -30,4 +31,24 @@ export async function POST(request: Request) {
     return Response.json({ category }, { status: 201, headers: { "Cache-Control": "no-store" } });
   }
   catch (error) { return itemErrorResponse(error); }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    await requireItemManager();
+    const scope = categoryScope(request) ?? "menu";
+    const body = await readItemBody(request) as Record<string, unknown> | null;
+    const category = await updateCatalogueCategory(scope, parseStockUuid(body?.id, "Category"), parseCategoryName(body?.name));
+    return Response.json({ category }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) { return itemErrorResponse(error); }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    await requireItemManager();
+    const scope = categoryScope(request) ?? "menu";
+    const id = parseStockUuid(new URL(request.url).searchParams.get("id"), "Category");
+    await deleteCatalogueCategory(scope, id);
+    return Response.json({ deleted: true }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) { return itemErrorResponse(error); }
 }

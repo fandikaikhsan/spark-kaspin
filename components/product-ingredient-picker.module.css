@@ -16,3 +16,9 @@
   text-overflow: ellipsis;
   pointer-events: none;
 }
+.withLink:has(.referenceLink) { padding-inline-end:37px; }
+.withLink:has(.referenceLink) .selection { inset-inline-end:47px; }
+.referenceLink { position:absolute; inset-block:0; inset-inline-end:0; display:grid; place-items:center; width:32px; border:1px solid var(--line); border-radius:6px; color:var(--ink); background:var(--surface); }
+.referenceLink svg { width:16px; height:16px; }
+.referenceLink:hover { background:var(--paper); }
+.referenceLink:focus-visible { outline:2px solid #788b98; outline-offset:2px; }

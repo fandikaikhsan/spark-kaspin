@@ -46,9 +46,10 @@ export function useCataloguePagination<T>(rows:T[],queryKey:string){
   };
 }
 
-export function CatalogueToolbar({title,label,search,onSearch,pagination,filters,filtered,onClearFilters,sort,onSort,sortOptions=catalogueSortOptions,actions}:{
-  title:string;label:string;search:string;onSearch:(search:string)=>void;pagination:CataloguePagination;filters:ReactNode;filtered:boolean;
-  onClearFilters:()=>void;sort:string;onSort:(sort:string)=>void;sortOptions?:readonly (readonly [string,string])[];actions:ReactNode;
+export function CatalogueToolbar({title,label,search,onSearch,pagination,filters,filtered,onClearFilters,sort,onSort,sortOptions=catalogueSortOptions,actions,section="Catalogue",defaultSort="name-asc",wideActions=false}:{
+  title:string;label:string;search:string;onSearch:(search:string)=>void;pagination:CataloguePagination;filters?:ReactNode;filtered?:boolean;
+  onClearFilters?:()=>void;sort:string;onSort:(sort:string)=>void;sortOptions?:readonly (readonly [string,string])[];actions:ReactNode;
+  section?:string;defaultSort?:string;wideActions?:boolean;
 }) {
   const group=useId();
   const controls=useRef<HTMLDivElement>(null);
@@ -62,8 +63,8 @@ export function CatalogueToolbar({title,label,search,onSearch,pagination,filters
     return ()=>document.removeEventListener("pointerdown",closeOnOutside);
   },[]);
   const {page,pageCount,first,last,total,onPage}=pagination;
-  return <header className={toolbar.bar}>
-    <div className={`${styles.pageHeading} ${toolbar.title}`}><p>Catalogue</p><h1>{title}</h1></div>
+  return <header className={`${toolbar.bar} ${wideActions ? toolbar.wideActions : ""} ${section === "Inventory" ? toolbar.inventory : ""}`}>
+    <div className={`${styles.pageHeading} ${toolbar.title}`}><p>{section}</p><h1>{title}</h1></div>
     <div className={toolbar.controls} ref={controls} onKeyDown={event=>{
       if(event.key!=="Escape")return;
       const open=controls.current?.querySelector("details[open]");
@@ -71,15 +72,15 @@ export function CatalogueToolbar({title,label,search,onSearch,pagination,filters
       open.removeAttribute("open");open.querySelector("summary")?.focus();
     }}>
       <input className={toolbar.search} aria-label={label} type="search" placeholder={label+"…"} value={search} onChange={event=>onSearch(event.target.value)}/>
-      <details className={toolbar.control} name={group}>
+      {filters && <details className={toolbar.control} name={group}>
         <summary className={styles.secondary} aria-label="Filter" title="Filter" data-active={filtered}><Icon name="filter"/></summary>
         <div className={toolbar.popover}>
           {filters}
           {filtered&&<button type="button" className={styles.clearFilters} onClick={onClearFilters}>Clear filters</button>}
         </div>
-      </details>
+      </details>}
       <details className={toolbar.control} name={group}>
-        <summary className={styles.secondary} aria-label="Sort" title="Sort" data-active={sort!=="name-asc"}><Icon name="sort"/></summary>
+        <summary className={styles.secondary} aria-label="Sort" title="Sort" data-active={sort!==defaultSort}><Icon name="sort"/></summary>
         <div className={toolbar.popover}>
           {sortOptions.map(([value,title])=><label key={value} className={toolbar.sortOption}><input type="radio" name={group+"-sort"} checked={sort===value} onChange={()=>onSort(value)}/>{title}</label>)}
         </div>
