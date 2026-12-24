@@ -10,6 +10,7 @@ export type Store = {
   utcOffset: string;
   isDefault: boolean;
   active: boolean;
+  restaurantTaxRate?: number;
 };
 
 type StoreRow = {
@@ -19,6 +20,7 @@ type StoreRow = {
   utc_offset: string;
   is_default: boolean;
   active: boolean;
+  restaurant_tax_rate: number;
 };
 
 function fromRow(row: StoreRow): Store {
@@ -29,6 +31,7 @@ function fromRow(row: StoreRow): Store {
     utcOffset: row.utc_offset,
     isDefault: row.is_default,
     active: row.active,
+    restaurantTaxRate: Number(row.restaurant_tax_rate ?? 0),
   };
 }
 
@@ -44,7 +47,7 @@ export function businessDateForTimeZone(timeZone: string, now = new Date()): str
 export async function listStores(activeOnly = false): Promise<Store[]> {
   let query = getSupabaseAdmin()
     .from("stores")
-    .select("id,name,time_zone,utc_offset,is_default,active")
+    .select("id,name,time_zone,utc_offset,is_default,active,restaurant_tax_rate")
     .order("is_default", { ascending: false })
     .order("name", { ascending: true });
 
@@ -57,7 +60,7 @@ export async function listStores(activeOnly = false): Promise<Store[]> {
 export async function getStore(storeId: string): Promise<Store> {
   const { data, error } = await getSupabaseAdmin()
     .from("stores")
-    .select("id,name,time_zone,utc_offset,is_default,active")
+    .select("id,name,time_zone,utc_offset,is_default,active,restaurant_tax_rate")
     .eq("id", storeId)
     .single();
 

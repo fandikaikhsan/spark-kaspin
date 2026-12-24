@@ -4,10 +4,10 @@ import type { PosTransaction } from "@/lib/pos/types";
 import type { Store } from "@/lib/stores";
 import { syncStoreData } from "@/lib/sync";
 
-const calls = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), fetch: vi.fn() }));
+const calls = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), postReceipts: vi.fn(), fetch: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => {
   const selection = { eq() { return this; }, maybeSingle: calls.read };
-  return { getSupabaseAdmin: () => ({ from: () => ({ select: () => selection, upsert: calls.save }) }) };
+  return { getSupabaseAdmin: () => ({ from: () => ({ select: () => selection, upsert: calls.save }), rpc: calls.postReceipts }) };
 });
 
 const store: Store = {
@@ -37,6 +37,7 @@ beforeEach(() => {
     error: null,
   });
   calls.save.mockResolvedValue({ error: null });
+  calls.postReceipts.mockResolvedValue({ error: null });
 });
 
 afterEach(() => {
@@ -84,9 +85,9 @@ describe("Kasir Pintar sales filter", () => {
     await expect(fetchTransactionsForDate(store, date)).rejects.toThrow("POS transaction endpoint returned an unexpected response");
   });
 
-  it("upserts transactions in batches with the same optional POS fields", async () => {
+  it("passes optional POS metadata and item lines to the atomic receipt posting function", async () => {
     calls.fetch.mockResolvedValueOnce(Response.json({ status: "success", data: { listDataPenjualan: [
-      { ...sale, data_transaksi: [] },
+      sale,
       { ...sale, kode: "NAMED", nama_pelanggan: "Test Customer", data_transaksi: [] },
       { ...sale, kode: "NO-NAME", nama_pelanggan: "", data_transaksi: [] },
       { ...sale, kode: "SEATED", no_meja: "104/3", data_transaksi: [] },
@@ -94,20 +95,21 @@ describe("Kasir Pintar sales filter", () => {
     ] } }));
 
     await expect(syncStoreData(store, date)).resolves.toMatchObject({ transactionCount: 5 });
-    expect(calls.save).toHaveBeenCalledTimes(4);
-    const [withoutDetails, withNames, withTables, withBoth] = calls.save.mock.calls.map(([rows]) => rows);
-    expect(withoutDetails).toHaveLength(1);
-    expect(withoutDetails[0]).not.toHaveProperty("customer_name");
-    expect(withoutDetails[0]).not.toHaveProperty("table_number");
-    expect(withNames).toMatchObject([
-      { transaction_code: "NAMED", customer_name: "Test Customer" },
-      { transaction_code: "NO-NAME", customer_name: null },
-    ]);
-    expect(withNames[0]).not.toHaveProperty("table_number");
-    expect(withTables).toMatchObject([{ transaction_code: "SEATED", table_number: "104/3" }]);
-    expect(withTables[0]).not.toHaveProperty("customer_name");
-    expect(withBoth).toMatchObject([
-      { transaction_code: "NAMED-SEATED", customer_name: "Test Customer", table_number: "007" },
-    ]);
+    expect(calls.postReceipts).toHaveBeenCalledExactlyOnceWith("sync_inventory_pos_receipts", {
+      p_store: store.id,
+      p_transactions: [
+        expect.objectContaining({ transaction_code: sale.kode }),
+        expect.objectContaining({ transaction_code: "NAMED", customer_name: "Test Customer" }),
+        expect.objectContaining({ transaction_code: "NO-NAME", customer_name: null }),
+        expect.objectContaining({ transaction_code: "SEATED", table_number: "104/3" }),
+        expect.objectContaining({ transaction_code: "NAMED-SEATED", customer_name: "Test Customer", table_number: "007" }),
+      ],
+      p_items: [expect.objectContaining({ transaction_code: sale.kode, item_code: "COFFEE" })],
+    });
+    const rows = calls.postReceipts.mock.calls[0][1].p_transactions;
+    expect(rows[0]).not.toHaveProperty("customer_name");
+    expect(rows[0]).not.toHaveProperty("table_number");
+    expect(rows[1]).not.toHaveProperty("table_number");
+    expect(rows[3]).not.toHaveProperty("customer_name");
   });
 });

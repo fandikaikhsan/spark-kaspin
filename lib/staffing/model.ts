@@ -19,8 +19,16 @@ export type StaffingData = {
   reports: { id: string; session_id: string; reporter_name: string; created_at: string }[];
 };
 
+const localTimeFormats = new Map<string, Intl.DateTimeFormat>();
 export function localTime(value: string, timeZone: string, includeSeconds = false): string {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", ...(includeSeconds ? { second: "2-digit" as const } : {}), hourCycle: "h23" }).formatToParts(new Date(value));
+  const key = `${timeZone}/${includeSeconds}`;
+  let format = localTimeFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", ...(includeSeconds ? { second: "2-digit" as const } : {}), hourCycle: "h23" });
+    if (localTimeFormats.size >= 32) localTimeFormats.clear();
+    localTimeFormats.set(key, format);
+  }
+  const parts = format.formatToParts(new Date(value));
   const part = (name: string) => parts.find((entry) => entry.type === name)?.value;
   return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}${includeSeconds ? `:${part("second")}` : ""}`;
 }

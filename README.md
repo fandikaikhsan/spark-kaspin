@@ -38,7 +38,7 @@ Sales reporting uses each store's local **06:00 through 05:59 the next morning**
 
 Live/daily KPI deltas compare with the **previous seven complete business days' average**. For the current day, each comparison day is cut at the same elapsed time, including after midnight. AOV is total gross item sales divided by transaction count over those matching windows, not an average of daily AOVs. Orange shows the selected day, blue the seven-day hourly average, and gold the all-time peak for each hourly slot, potentially from different dates. Peaks use completed hours from the selected store's available history, including completed hours today; tooltips identify the date behind each peak. Monthly reporting compares with the previous month and the peak daily total for each day-of-month position. The Peak curve is a composite benchmark, not a day or month that actually occurred. Missing baselines remain unavailable. Historical chart benchmarks are cached for five minutes; live KPI baselines refresh once a minute, independently of live sales polling.
 
-Dashboard, Catalogue, Inventory, Settings and Transactions share the compact header/sidebar. The public `/staff/stock-opname` and `/staff/receiving` forms remain isolated.
+Dashboard, Catalogue, Inventory, Settings and Transactions share an icons-only capsule sidebar, without a top banner. The inset sidebar and page margins leave more breathing room; the dashboard heading shows the Sarkop logo, active branch name and Dashboard title with the same bold typography used by the other menu headings. The first navigation circle aligns with the sales card on full-height screens, including when the heading wraps. The bottom user menu contains account details, logout, the current Sarkop brand and the existing store switcher; notification and Finance (`Rp`) controls are placeholders. Store selection keeps using the existing URL/dashboard state; per-user defaults and additional brands are future work. The public `/staff/stock-opname` and `/staff/receiving` forms remain isolated.
 
 ## 1. Supabase setup
 
@@ -183,6 +183,22 @@ After redeploying Vercel, open `/login` and sign in with `SETTINGS_ADMIN_USERNAM
 
 The refresh token is required when a store is created. An expired access token cannot be renewed from the access token alone. After a successful refresh, Lambda replaces both stored tokens with the rotated values returned by the POS API.
 
+## Receipt discounts and net sales (2 December update)
+
+Dashboard sales, AOV, product mix, history comparisons, and Peak curves now use **net item sales after receipt discount and before tax**. Receipt totals remain the POS payable `grand_total`. A 100% discount contributes zero sales while retaining its items and transaction count. The dashboard labels this measure **Net sales**.
+
+`20261202_pos_discounts.sql` adds `discount_amount`, `discount_name`, and `tax_amount` to `pos_transactions` and the service-role-only `pos_hourly_item_net_sales` view. The view allocates each receipt's net subtotal proportionally across its item subtotals, preserving original item amounts/quantities. Existing `pos_hourly_item_sales` remains the original gross view. Receipt cards and transaction history highlight discounts and show their amounts; cards also show the POS discount name and tax breakdown when available.
+
+Apply the migration **before** deploying the updated AWS worker/Telegram sync code, since both use the shared POS normalizer. The normalizer now preserves `diskon`, `nama_diskon`, and `pajak` from Kasirpintar. This local development change does not deploy either Lambda or alter production schema.
+
+For local Supabase, run `npm.cmd run local:migrate`. `npm.cmd run local:discounts` reads already-imported store/dates from Kasirpintar with current credentials read from production and enriches matching local receipts only. It never refreshes/rotates credentials or writes to production. Missing/changed receipt amounts are not blindly overwritten. A re-sync is needed before retrying mismatched receipts.
+
+The mirror tolerates an older production schema and preserves locally backfilled pricing when source subtotal/total are unchanged. For local development before the upstream migration/worker deployment, run `npm.cmd run local:sync -- --watch --discounts`. This explicit opt-in enriches missing local pricing via read-only POS requests after each mirror cycle, using current production tokens without refreshing or rotating them. Ordinary mirror mode still does not call the POS. If enrichment fails, sales remain available and the next cycle retries. This adds API reads only for store/dates whose local receipts lack metadata.
+
+Until enrichment completes, partial discounts with tax cannot be reconstructed exactly from subtotal/total alone. The legacy fallback uses the lower of subtotal/payable total, so zero-total receipts are not counted as paid sales; positive partial-discount amounts remain provisional until source metadata arrives. Blank discount metadata does not mean confirmed zero discount. Hosted ingestion requires the migration and updated worker; local enrichment does not deploy that change.
+
+`tests/pos-discounts-database.sql` provides rollback-only local allocation and access checks. After deployment, re-fetch historical POS dates if discount metadata is required on the hosted database; changing ingestion only enriches subsequently fetched dates.
+
 ## Legacy menu-engineering prototype
 
 The current catalog uses `/items`, `/bases`, and `/products`, described below. `/menu-engineering` redirects to Products. The following describes the preserved earlier prototype (`20261013_menu_engineering.sql`); its store-scoped tables and APIs are retained for existing data, while new entries use the shared catalog.
@@ -225,11 +241,19 @@ Use `npm run local:status` to show local URLs, `npm run local:progress` to inspe
 
 Open `/items` using the **Items** navigation link. Access to the page and every read/write API is restricted to the existing `admin` (manager) and `super_admin` (owner) roles. Employee/staff roles are not allowed. Do not assign employee accounts the `admin` role.
 
-The single item form saves both the item and its purchase unit. Enter a name, base unit (`g`, `kg`, `ml`, `l`, or `pcs`), purchase-unit name, number of base units in one purchase unit, purchase quantity, and total reference purchase price. For example, two 1,000 g bags at Rp30,000 total represent 2,000 g at Rp15/g. Standard mass/volume/count conversions are automatic; pack sizes are explicit. Blank IDs and update timestamps are generated automatically. The list supports name/ID search, refresh, create, edit, and confirmed deletion.
+Edit the name directly in the item heading, with compact **Cancel / Save** controls. The left panel places labels beside controls for ID, a disabled Category placeholder, mandatory **Main Unit**, and calculated **Cost**; explanations appear only in question-mark tooltips. Numeric entry uses plain decimal text without spinner controls. Cost is read-only and calculated from the first purchasing reference: total price divided by quantity and its conversion to Main Unit. A missing/invalid first row leaves Cost unavailable and prevents saving through the editor. Actual purchasing/AVCO is not connected. IDs can be supplied on creation or generated automatically, and remain fixed thereafter.
 
-`public.items` and `public.units` are global, without `store_id`. The database saves them atomically, prevents cross-item purchase-unit references, validates standard conversions, and uses RLS with access granted only to the server service role. Future recipe/count/receipt references should use restrictive foreign keys so referenced stock cannot be deleted. This new catalog is separate from the earlier store-scoped menu-engineering prototype; it does not yet change those existing recipes.
+The right-hand **Units & conversions** table shows only secondary units, with **Unit name / Conversion** columns, e.g. `Lusin | 12 sachet`. The mandatory main unit remains stored with factor 1 but is not repeated as a visible row. No global unit catalogue or nested conversions are used; known standard labels are checked for physical consistency. Existing implicit standard units are materialized during upgrade. Recipes, receiving and theoretical recipe expansion resolve these definitions. Existing recipe unit labels remain readable and now have stable unit IDs. Receiving retains its quantity, unit and conversion snapshots.
 
-For local setup, run `npm.cmd run local:migrate` and restart the dashboard if needed. This applies the Items migrations (`20261022_items.sql` and `20261022_item_details.sql`) along with the earlier menu-engineering migration without cloning data. A future production release must apply the Items migration to the production database before using the page there; the local helper never applies it to production.
+**Purchasing** contains typical buying references (supplier/place as free text, item-defined unit, quantity and total price), not actual purchases or receiving events. Only the first row determines interim Cost; subsequent rows are context. Neither references nor Cost edits post stock movements. Existing stored costs are preserved until an Item is saved, when the API and atomic database function both derive Cost from the first submitted reference. Older API callers without references retain their explicit Cost for compatibility. **Notes** is a separate free-text field. The compact list has four columns: **Name / ID, Cost, Purchase, Last updated**. Clicking any part of a row opens the editor; rows also support keyboard entry. Purchase displays the first reference as `Rp100.000 per 7 lusin at Tokopedia`, keeping the total price and quantity as entered. Monetary displays use at most two decimal places while calculations retain full precision. Filter by active/archived status, Main Unit or supplier (matching any reference), and sort by name, Cost or last updated. Clicking Catalogue > Items returns from the editor to the list.
+
+Items and Products share the same conversion presentation: select either `1 pack = 500 g` or `1 g = 0.002 pack`. Switching presentation retains the authoritative direct factor, including for locked units. **Add new unit** appears below unit rows; the main unit is not repeated. The Item Category control is a visual placeholder only and does not save category data yet.
+
+The editor's three-dot menu offers Duplicate, Archive/Restore and Delete. Duplication creates fresh item/unit IDs and copies configuration, Notes and purchasing references only. Archived items are hidden from new catalogue/receiving/recipe choices but remain available for historical calculations. Use **Include archived** to restore them. Unused units/items can be deleted; used definitions must be archived. A main unit becomes permanently locked after a recipe, count/form, receipt or count mapping references the item. Used unit names/factors are locked even if their recipe is later removed. Archiving a unit preserves its historical factor. Legacy purchase columns/default receipt-unit pointers remain as compatibility data; purchasing references point at the same item-owned units table.
+
+`public.items` and `public.units` remain global, without `store_id`, with atomic saves, item-owned foreign keys, stale-save checks, RLS and server-service-role-only access. This changes purchased Items only; the proposed Products/Menu catalogue restructuring is still separate future work.
+
+For local setup, run `npm.cmd run local:migrate` and restart the dashboard if needed. The ordered upgrades include `20261203_item_units.sql`, `20261203_item_purchasing.sql`, and finally `20261207_item_reference_cost.sql` after the Product/Menu migrations. The last migration changes costing on future saves without rewriting existing records. Apply the ordered migrations before deploying this version elsewhere. The local helper never applies migrations to production. Quantity-only stock forms remain operational forms; this upgrade does not implement the proposed stock reconciliation/valuation engine or automatically convert free-text counting questions into reconciled inventory.
 
 Automatic CLI migration replay and seeding are disabled in `supabase/config.toml`: the older SQL files are manual upgrades for an existing schema, with duplicate date versions and no empty-database baseline. Use the helpers above for this workflow. They never link or push to the production project. To return Next.js to the production configuration, remove the two generated Supabase overrides from `.env.local` and restart the dev server.
 
@@ -250,6 +274,8 @@ npm.cmd run local:sync -- --watch
 Watch mode refreshes every 30 seconds; use `--watch --interval 60` to change the interval (minimum 10 seconds). Press **Ctrl+C** to stop. The dashboard's normal refresh picks up the mirrored data. Postman can remain closed.
 
 This uses the `SUPABASE_PRODUCTION_DB_URL` in root `.env` through a read-only PostgreSQL connection and writes only to the verified local Docker database. Each export is a consistent source snapshot, and each local update commits in one transaction. The first cycle backfills all sales; later cycles fetch new transactions and re-read today/yesterday in each store's timezone to capture receipt edits and refunds. Every 15 minutes, a full reconciliation also captures older edits and source deletions. Transaction lines are replaced for each affected receipt, including removed lines.
+
+Snapshots are written to a temporary file inside the verified local database container and copied in bulk to the ignored backup directory. This avoids slow row-by-row Docker Desktop stdout transfers on Windows; the source query remains read-only and the local apply remains atomic.
 
 Production is authoritative for the local `pos_transactions` and `pos_transaction_items` tables. Existing local recipes, POS credentials, users, branch settings, and other sync history are retained; missing source branches are added without changing the local default branch. Mirror audit summaries retain production's actual successful-sync timestamp. No POS requests or token refreshes are performed locally, so the production worker remains the sole POS ingestion path. Do not run `local:clone` while watch mode is running; cloning replaces the local database, whereas `local:sync` refreshes sales only.
 
@@ -305,62 +331,37 @@ pnpm aws:build     # requires AWS SAM CLI
 
 The source `api.json`, `.env`, `.aws-sam`, and `samconfig.toml` are excluded from source control because they can contain operational data or secrets.
 
-## Staffing attendance
-
-The first staffing slice adds region-scoped manager access, staff/shift setup, and
-group check-in/out with private Telegram onboarding. See [the staffing runbook](docs/staffing.md)
-for scope, staging migrations, the separate bot stack, and production activation checks.
-
-### Staffing production rollout
-
-Existing database changes were applied manually through Supabase SQL Editor.
-Follow [the Staffing rollout runbook](docs/staffing-production-rollout.md) and inspect the actual schema before applying pending SQL.
-`pnpm db:staffing:check` checks Staffing source ordering only;
-`pnpm db:staffing:plan --preflight /path/preflight.json` checks a manual first-install plan against a read-only catalog export, without accessing a database.
-Historical POS files are not part of this rollout. Their duplicate `20260927` prefix matters for a future CLI baseline, not the manual Staffing install.
-
-### Staffing Telegram transport
-
-The selected deployment serves `/api/telegram/staffing` on the existing Next.js dashboard.
-The existing `spark-kaspin-pos-poller` in `us-east-2` handles bounded notification retries; no extra Lambda or schedule is created.
-See [activation, deployment preparation and rollback](docs/staffing-dashboard-webhook.md).
-`pnpm aws:build:staffing` builds the `worker.handler` ZIP for the existing manually deployed function. Use the SAM template for new stack-managed deployments.
-
-### Staffing self-service update
-
-Store timezone (WIB/WITA/WIT), editable regions, private Telegram leave/cash-advance applications, and staff-first shift exchange use the incremental [self-service rollout guide](docs/staffing-self-service-rollout.md). For a production database with the first seven Staffing migrations already installed, apply only `20261109180000_staffing_self_service.sql`, then its read-only postflight check.
-
-### Review application corrections
-
-Pending leave dates/units and cash-advance amounts can be corrected by an authorized manager, with original values, audit history, and private staff notifications. Apply the incremental `20261109200000_staffing_request_amendment.sql` migration and follow [the request review guide](docs/staffing-request-review.md).
-
-### Payroll documents and delegated attendance
-
-Leave evidence appears inline, attendance review notes are optional, and payroll supports draft/final PDF preview, download, and recipient-verified personal Telegram delivery. Group attendance can be reported for another scheduled staff member using their stable code while preserving both identities. Follow [the PDF/attendance rollout and finalization guide](docs/staffing-payroll-documents-attendance.md).
-
 Items can use an optional unique ID (up to 80 letters, numbers, dots, hyphens, or underscores); blank IDs are generated. IDs remain fixed after creation. Optional Supplier notes are free text (up to 1,000 characters), editable in the same form and shown in the catalog.
 
-### Production inventory rollout
+### Recipe-only Products (current catalogue)
 
-On an existing deployment, apply the pending menu-engineering SQL files in the order listed in `scripts/local-supabase.mjs`. Run them through the production Supabase SQL Editor before deploying the inventory and dashboard changes.
+Open **Catalogue > Products** at /products. Products are everything made or assembled, including preparations, bases and finished dishes. /bases redirects here. The compact editor matches Items: editable name heading, optional fixed ID, optional shared flat Category (with inline creation), required Main Unit, Track Stock and Notes. Identity fields have labels beside their controls. Yield and all costing live inside Recipe. One current recipe belongs to the Product; at least one of up to 200 ingredient lines is required. Ingredients can be Items or other Products. The picker excludes self/ancestors and the database rejects direct and indirect cycles, including graph mutations serialized across concurrent saves.
 
-### Bases and current recipes
+The canonical tables for this layer are catalog_products (identity, category, yield, tracking, allowance and notes), catalog_product_units (direct factors), and catalog_product_ingredients (Item or child Product with an owning unit ID). They are global across stores. Raw materials continue using items/units. Stable composite foreign keys prevent cross-owner units. The mandatory Main Unit remains stored with factor 1 but is hidden from the conversions table. Secondary conversions can be entered in either direction, e.g. `1 porsi = 200 g`; storage always uses a direct factor to Main Unit (`g = 0.005 porsi`). Recipe yield can use any of the Product's units: `2400 g` displays `Equivalent to 12 porsi` without a second independently editable portion count.
 
-Open `/bases` from Items, Products, or the dashboard. Manager/owner access matches Items; employee roles are denied on the page and all APIs. Bases are global across stores. Name, base unit, positive batch yield, and at least one raw-material ingredient are required; the ID is optional and fixed after creation. Portions (`porsi`) are the default output unit; g/kg/ml/l/pcs are also supported. Changing the output unit does not automatically convert a yield. Portion-to-weight conversions are not part of this MVP.
+Costs use current Item Cost and recursively calculated child production cost. Recipe shows Ingredient Cost, optional Miscellaneous Cost, Total Production Cost and Cost per Main Unit. The allowance defaults off, with 5% as the initial editable percentage (0–100). It is monetary only: ingredient quantities and theoretical raw usage never increase because of it. Child Product costs include their own allowance; enabling another allowance on the parent applies it to that parent's ingredient subtotal. Total production cost divided by yield in Main Units gives unit cost, which flows through to Menu pricing/margin calculations. Product costs are not manually editable, and selling prices stay in Menu.
 
-One form atomically saves `bases`, its one current `recipes` row, and `recipe_ingredients`. Recipes use the new Items catalog only (no nested bases or historical recipe versions). Ingredient units can use compatible standard units or that item's purchase pack. Costing uses current reference prices and conversions, adds 5% production allowance, and divides by batch yield. Refresh picks up changes made in Items. Base identity, yield and ingredient rows can be edited together; deletion removes its recipe and lines, while future restrictive references block deletion. Items used by recipes cannot be deleted, and changes to item units must keep existing recipes valid.
+Manager/owner access, RLS/service-role-only database access, stale-save checks, archive/restore, duplicate with fresh IDs, protected deletion, and permanent main-unit/used-factor locks are enforced. Archived ingredients remain calculable in existing recipes but cannot be added to a new recipe. The compact list shows Name / ID, Yield, Cost, Track stock and Last updated; click a row to edit. Track stock is eligibility/configuration only: this phase does not post production, inventory balances or count adjustments. Linking new Products into the stock-form editor is still a later inventory step.
 
-Run `npm.cmd run local:migrate` to apply `20261022_bases.sql` after the Items migrations. The local helper never applies changes to production. Existing menu-engineering prototype records are preserved; new raw-material/base entry routes to Items/Bases. Product recipes now use the shared recipe tables through `/products`.
+Recipe rows can be reordered using the six-dot handle (mouse/touch drag or up/down arrow keys with the handle focused); saved ingredient positions retain this order. **Add new ingredient** sits below the rows. Each valid line shows its own cost immediately, independent of incomplete lines, name, yield or allowance; aggregate/final costs wait for the relevant inputs. Selected ingredient names are bold. Saving shows a spinner and status message, and invalid fields are highlighted and focused. Duplicate Product IDs are highlighted with the existing Product's name. Product and Menu monetary displays use at most two decimal places without rounding intermediate calculations.
 
-### Products and categories
+Apply 20261204_recipe_products.sql after the Items/unit/purchasing migrations, then 20261204_menu.sql and 20261205_product_recipe_costing.sql; npm.cmd run local:migrate includes them in order. The final migration adds category and optional allowance fields and updates the atomic save function; existing Products retain their costs because the allowance defaults off. These migrations preserve existing data. The user-authorized local sample cleanup separately removed three old test products and their old recipes/mappings. One legacy base/recipe remains solely because existing count lines and a form reference it; those audit records were preserved. Legacy bases/products/recipes tables and their server modules remain compatibility sources for old stock snapshots and the old COGS panel. They are not the new Products catalogue.
 
-Open `/products` for Menu, Variant and Add-on products. One form saves a product and its current recipe together; recipes require 1–200 ingredients from Items and/or Bases and define a batch yield quantity and output unit (porsi, g/kg, ml/l, or pcs). Selling price is per ONE selected output unit. Existing products retain their quantities with a default yield of 1 porsi. Variants reference a main Menu product and retain their own complete recipe and selling price. Main menus used by variants cannot be deleted or changed into another type. Optional IDs follow the Items/Bases convention and stay fixed after creation. A zero selling price is supported; percentage metrics are undefined and displayed as a dash.
+Menu is implemented in the next section. The old COGS panel still uses legacy POS mappings; wiring the new Menu mappings into consumption reporting is a separate next step. No production database or POS catalogue writes/deployments are made.
 
-Categories are optional and shared across stores. Select a category or choose **+ Create category** within the product form. Creation trims names and reuses an existing category when only capitalization differs. There is no separate Categories page or category hierarchy in this MVP.
+### Menu: sales catalogue
 
-Batch production cost sums raw-material costs and base costs at current reference prices. Cost per output unit = batch cost / yield. Ingredient quantities describe the entire batch. Base costs already include their 5% allowance; Products adds no second allowance. Cost percentage = cost per output unit / selling price × 100. Margin per output unit = selling price − cost per output unit. Refresh reloads ingredient prices and recipes. Portion-based bases can only be consumed in portions; mass/volume conversions work within their dimensions, and raw materials can also use their defined purchase packs.
+Open **Catalogue > Menu** at /menu. Every Menu entry links to exactly one recipe-only Product and a positive quantity in one of that Product's own units per unit sold. Compound dishes/bundles are composed in Products first. Menu owns store/channel prices, optional flat category, notes, and menu/variant/add-on classification. Variants reference a main Menu entry and independently select their Product, consumed quantity and price; they do not contain their own recipe. Categories can be created inline by name, reusing the existing case-insensitive shared category catalogue.
 
-Only managers/owners can access Products and Categories or their APIs. New tables use RLS with server service-role access only. Apply `20261022_products.sql` after the Bases migration using `npm.cmd run local:migrate` locally; the helper never pushes production migrations. The previous `/menu-engineering` page now redirects to Products; its legacy tables and APIs are preserved. There are no POS product writes or automatic POS mappings in this change.
+In **Pricing & Channel**, select a store and channel before entering a price. Each saved Menu must have at least one active listing. In-store pricing shows current recipe cost and cost percentage. Edit Margin, Margin %, Pre-tax Price or Taxed Price to calculate the remaining values. Margin uses pre-tax revenue. Settings controls whether restaurant tax applies at each branch and at what rate. For untaxed stores, only Selling Price is shown alongside the margin fields.
+
+Each online listing inherits the final price from the same store's in-store listing unless an override is entered. An active online listing needs either that in-store price or its own override. Zero is a valid explicit price. External codes are unique per store/channel. Saving pricing records before and after values and the signed-in manager in Price History, including online inherited price changes. Entries with recorded pricing history are archived when retired.
+
+The migration preserves the previously effective prices for existing store listings. Restaurant tax starts disabled until configured. Check whether existing prices are stored as customer prices before enabling tax for a branch. Current recipe costs still reflect changes to nested products and raw materials. Transaction amounts continue to come from receipts.
+
+Canonical tables are menu_entries and menu_offerings. Composite foreign keys enforce Product-owned units; linking a Product permanently locks its main unit and used conversion. Server-side validation rejects stale Menu/Product revisions, variants without valid main Menu entries, duplicate codes/listings, newly selected archived Products/units, and availability in inactive stores. Existing archived references remain readable/editable for continuity. All writes are atomic and database/client access is restricted to the service role behind manager/owner APIs.
+
+Apply 20261207_menu_channel_pricing.sql after the existing Menu and store migrations. The ordered local migration command includes it. This phase records store/channel pricing and POS mapping configuration only. It does not call delivery/POS APIs, create production/stock movements, or switch the old COGS panel to the new Menu engine. Packaging profiles, option/modifier groups and historical recipe versions remain later work.
 
 ### Stock opname
 
@@ -374,7 +375,7 @@ Run `npm.cmd run local:migrate` to install all local migrations, including `2026
 
 ### Receiving
 
-Open **Receiving** (`/receiving`) from the dashboard, Stock Opname, or catalog navigation. It uses the current dashboard manager/owner login and the same employee-name list as Stock Opname. Select the store and receiver, then add 1–100 existing Items with positive quantities. Item search accepts names or IDs. Duplicate items should be combined into one row; fractional quantities are allowed. Receiving defaults to the item's purchase unit and allows compatible standard units (g/kg, ml/l, or pcs) plus that configured purchase unit. There are no prices, purchase orders, invoices, or supplier fields.
+Open **Receiving** (`/receiving`) from the dashboard, Stock Opname, or catalog navigation. It uses the current dashboard manager/owner login and the same employee-name list as Stock Opname. Select the store and receiver, then add 1–100 active Items with positive quantities. Item search accepts names or IDs. Duplicate items should be combined into one row; fractional quantities are allowed. Receiving offers the active units configured on each Item. Existing default receiving-unit pointers are preserved when active; new items default to their main unit. There are no prices, purchase orders, invoices, or supplier fields.
 
 One save atomically writes `receivings` and `receiving_lines`, with server-recorded receipt time and signed-in submitter. Entry time is treated as receipt time; backdated receiving is deferred. A repeated request with the same submission ID and items returns the saved receipt instead of duplicating it. Recent receipts for the selected store appear in expandable history. History refresh errors do not invalidate a successful save.
 
@@ -410,12 +411,51 @@ Run `npm.cmd test` for engine, API and loader checks. `tests/cogs-database.sql` 
 
 ### Employee Stock Opname and Receiving
 
-The login page now has **Untuk tim toko → Stock opname / Receiving** links. The standalone pages are `/staff/stock-opname` and `/staff/receiving`. They require no dashboard account. Each is a separate form with no logo header, tabs, dashboard/catalogue navigation, prices or submission history. Only active-store choices and the receiving form's minimal item/name/unit choices are exposed. Employee names use the existing fixed list; the selected name is a claimed identity, not an authenticated account. Anyone who has a form link can submit it.
+The login page has **Untuk tim toko → Stock opname / Receiving** links. The standalone pages are `/staff/stock-opname` and `/staff/receiving`. They require no dashboard account or catalogue access. Employees select the branch and receiver on each Receiving form. Employee names use the existing fixed list and act as a claimed identity. Anyone who has a form link can submit it.
 
-Public access is limited to GET/HEAD on those two page paths, GET/HEAD on `/api/staff/stock-opname/forms` for active definitions, and POST on `/api/staff/stock-opname` and `/api/staff/receiving`. Inactive/deleted definitions, form CRUD, catalogue/history APIs and COGS remain protected. Public submission endpoints validate form revisions and answers or receiving item revisions, reject cross-origin browser submissions and oversized/non-JSON payloads, and return only a submission ID/retry status. Database service-role credentials stay on the server. No direct database permissions were granted to anonymous users. Authenticated manager pages retain history views.
+Public access is limited to GET/HEAD on those two page paths, GET/HEAD on `/api/staff/stock-opname/forms` for active definitions, and POST on `/api/staff/stock-opname` and `/api/staff/receiving`. Inactive/deleted definitions, form CRUD, catalogue/history APIs and COGS remain protected. Public submission endpoints validate form revisions and answers or receiving item revisions, reject cross-origin browser submissions and oversized payloads, and return a submission ID and retry status. Receiving also returns a short ledger reference. The Receiving form saves line totals, two JPEG photos, optional Catatan, and optional Ongkir. Managers can review saved photos and purchase amounts in Receiving history. Cost per Main Unit uses the saved unit conversion and item line total. Ongkir is recorded separately.
 
-Stock Opname displays the selected active form's questions and a thin fixed progress line while scrolling. Required flags and section hints are configurable in the editor. Both forms use **Selesai** at the end, without a floating footer. Number badges use a soft green background, and both Ya/Tidak choices use the same green selected state. Receiving still supports multiple items, compatible standard units and each item's purchase unit, without monetary fields.
+### Receiving backlog
+
+Use the Nota pembelian photo to draft item lines for Palu's frequent suppliers, starting with printed receipts. Match item names and units to the catalogue, flag uncertain matches for staff review, and compare suggested line totals with the receipt before saving. Test whether reviewing the draft is faster than manual entry before expanding to handwritten notes.
+
+Stock Opname displays the selected active form's questions and a thin fixed progress line while scrolling. Required flags and section hints are configurable in the editor. Both forms use **Selesai** at the end, without a floating footer. Number badges use a soft green background, and both Ya/Tidak choices use the same green selected state. Receiving supports multiple items and their active item-owned units, without monetary fields.
 
 The current forms use automatic server submission time. `20261024_employee_forms.sql` adds `submit_stock_opname_now`, which records equal `counted_at` and `submitted_at` values and derives the count date in the store timezone. Retrying the same submission preserves its original date/time, including after midnight; conflicting retries are rejected. Previously saved timestamps are unchanged, and the older explicit-time API remains compatible. Employees should submit promptly after counting because the COGS engine now treats submission as the physical count cutoff. Receiving already records server receipt time automatically.
 
 Run `npm.cmd run local:migrate` to install locally. Before publishing the employee links on a hosted deployment, apply `20261024_employee_forms.sql` there after the existing migrations and deploy this app version. Localhost links are for this computer; employees need the hosted website URL to use the forms on their own phones. `tests/employee-forms-database.sql` checks automatic timestamps, retries and private database grants in a rollback-only transaction.
+
+## Staffing attendance
+
+Open **Staffing** in the dashboard sidebar to reach Overview, Staff Management, Scheduling, Activities, and Pengaturan. On a local Supabase database that already has the app's stores and users, run `npm run local:staffing` for a first installation. Use **Pengaturan → Organisasi** to set up regions and assign stores before adding staff. A first installation starts with an empty staffing roster; it does not import live attendance or payroll records.
+
+The first staffing slice adds region-scoped manager access, staff/shift setup, and
+group check-in/out with private Telegram onboarding. See [the staffing runbook](docs/staffing.md)
+for scope, staging migrations, the separate bot stack, and production activation checks.
+
+### Staffing production rollout
+
+Existing database changes were applied manually through Supabase SQL Editor.
+Follow [the Staffing rollout runbook](docs/staffing-production-rollout.md) and inspect the actual schema before applying pending SQL.
+`pnpm db:staffing:check` checks Staffing source ordering only;
+`pnpm db:staffing:plan --preflight /path/preflight.json` checks a manual first-install plan against a read-only catalog export, without accessing a database.
+Historical POS files are not part of this rollout. Their duplicate `20260927` prefix matters for a future CLI baseline, not the manual Staffing install.
+
+### Staffing Telegram transport
+
+The selected deployment serves `/api/telegram/staffing` on the existing Next.js dashboard.
+The existing `spark-kaspin-pos-poller` in `us-east-2` handles bounded notification retries; no extra Lambda or schedule is created.
+See [activation, deployment preparation and rollback](docs/staffing-dashboard-webhook.md).
+`pnpm aws:build:staffing` builds only the existing `worker.handler` ZIP. The generic two-function SAM template above describes an alternative, not the current manual Lambda deployment.
+
+### Staffing self-service update
+
+Store timezone (WIB/WITA/WIT), editable regions, private Telegram leave/cash-advance applications, and staff-first shift exchange use the incremental [self-service rollout guide](docs/staffing-self-service-rollout.md). For a production database with the first seven Staffing migrations already installed, apply only `20261109180000_staffing_self_service.sql`, then its read-only postflight check.
+
+### Review application corrections
+
+Pending leave dates/units and cash-advance amounts can be corrected by an authorized manager, with original values, audit history, and private staff notifications. Apply the incremental `20261109200000_staffing_request_amendment.sql` migration and follow [the request review guide](docs/staffing-request-review.md).
+
+### Payroll documents and delegated attendance
+
+Leave evidence appears inline, attendance review notes are optional, and payroll supports draft/final PDF preview, download, and recipient-verified personal Telegram delivery. Group attendance can be reported for another scheduled staff member using their stable code while preserving both identities. Follow [the PDF/attendance rollout and finalization guide](docs/staffing-payroll-documents-attendance.md).

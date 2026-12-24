@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 const script = resolve("scripts/staffing-telegram-setup.mjs");
 const url = "https://dashboard.example/api/telegram/staffing";
@@ -9,7 +10,7 @@ function run(args: string[], overrides: Record<string, string> = {}, existing = 
   const directory = mkdtempSync(join(tmpdir(), "staffing-setup-")), captured = join(directory, "calls.json"), mock = join(directory, "mock.mjs");
   writeFileSync(mock, `import{writeFileSync}from'node:fs';const calls=[];globalThis.fetch=async(input,init)=>{const method=new URL(input).pathname.split('/').at(-1);calls.push({method,payload:JSON.parse(init.body)});writeFileSync(${JSON.stringify(captured)},JSON.stringify(calls));const result=method==='getMe'?{is_bot:true,username:'staffing_bot'}:method==='getWebhookInfo'?{url:${JSON.stringify(existing)}}:true;return new Response(JSON.stringify({ok:true,result}),{status:200});};`);
   try {
-    const result = spawnSync(process.execPath, ["--import", mock, script, ...args], { encoding: "utf8", env: {
+    const result = spawnSync(process.execPath, ["--import", pathToFileURL(mock).href, script, ...args], { encoding: "utf8", env: {
       ...process.env, STAFFING_TELEGRAM_WEBHOOK_URL: url, STAFFING_TELEGRAM_BOT_USERNAME: "staffing_bot", STAFFING_TELEGRAM_BOT_TOKEN: "200:staff-token", STAFFING_TELEGRAM_WEBHOOK_SECRET: "staffing-secret-for-test-1234567890", TELEGRAM_BOT_TOKEN: "100:pos-token", TELEGRAM_WEBHOOK_SECRET: "pos-secret-for-test-123456789012345", ...overrides,
     } });
     let calls: { method: string; payload: Record<string, unknown> }[] = []; try { calls = JSON.parse(readFileSync(captured, "utf8")); } catch { /* No API request occurred. */ }

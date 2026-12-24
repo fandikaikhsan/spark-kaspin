@@ -7,7 +7,7 @@ import type { StaffingStore } from "@/lib/staffing/model";
 
 type SettingsProps = { store: StaffingStore; settings: ScheduleSettings; week?: string; scheduleVersion?: string; onSaved: (data: ScheduleSettings & Partial<ScheduleWeek>) => void; onClose?: () => void; onDirtyChange?: (dirty: boolean) => void; onBusyChange?: (busy: boolean) => void };
 export function ScheduleSettingsForm({ store, settings, week, scheduleVersion, onClose, onSaved, onDirtyChange, onBusyChange }: SettingsProps) {
-  const [roles, setRoles] = useState(settings.roles.map(r => ({ ...r, key: r.id })));
+  const [roles, setRoles] = useState(settings.roles.map(role => ({ ...role, abbreviation: role.abbreviation || "", key: role.id })));
   const [sessions, setSessions] = useState(settings.sessions.map(s => ({ ...s, color: sessionColor(s).color, headcount: s.headcount ?? null, male_headcount: Math.min(s.headcount ?? s.default_headcount ?? 100, s.male_headcount ?? 1) })));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -23,7 +23,11 @@ export function ScheduleSettingsForm({ store, settings, week, scheduleVersion, o
   async function submit(event: FormEvent) {
     event.preventDefault(); setSaving(true); setError("");
     try {
-      const response = await fetch("/api/staffing/schedule/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ store_id: store.id, version: settings.settings_version, roles: roles.map(r => ({ id: r.id || null, name: r.name.trim() })), sessions, ...(week ? { week_start: week, schedule_version: scheduleVersion } : {}) }) });
+      const response = await fetch("/api/staffing/schedule/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        store_id: store.id, version: settings.settings_version,
+        roles: roles.map(role => ({ id: role.id || null, name: role.name.trim(), abbreviation: role.abbreviation.trim().toUpperCase() || null })),
+        sessions, ...(week ? { week_start: week, schedule_version: scheduleVersion } : {}),
+      }) });
       if (response.status === 401) { window.location.assign("/login?next=%2Fstaffing%2Fsettings%3Fsection%3Dschedule"); return; }
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Pengaturan gagal disimpan.");
@@ -43,7 +47,21 @@ export function ScheduleSettingsForm({ store, settings, week, scheduleVersion, o
         <td><input aria-label={`Target pria ${s.code}`} type="number" min={0} max={s.headcount ?? s.default_headcount ?? 100} step={1} required value={s.male_headcount} onChange={e => setSessions(sessions.map((row, j) => j === i ? { ...row, male_headcount: Number(e.target.value) } : row))} /></td>
       </tr>)}</tbody></table></div>
     </fieldset>
-    <fieldset disabled={saving} className="planner-settings-fields"><legend>Role store</legend>{roles.map((r, i) => <div className="planner-role-row" key={r.key}><label>Role {i + 1}<input required maxLength={40} value={r.name} onChange={e => setRoles(roles.map((row, j) => j === i ? { ...row, name: e.target.value } : row))} /></label><button className="planner-delete" type="button" onClick={() => { setRoles(roles.filter((_, j) => j !== i)); setChanged(true); }}>Hapus</button></div>)}<button className="planner-secondary" type="button" disabled={roles.length >= 50} onClick={() => { setRoles([...roles, { id: "", key: crypto.randomUUID(), name: "" }]); setChanged(true); }}>Tambah role</button></fieldset>
+    <fieldset disabled={saving} className="planner-settings-fields">
+      <legend>Role store</legend>
+      <p className="store-role-description">Singkatan ditampilkan di kalender jadwal.</p>
+      {roles.length > 0 && <div className="store-role-headings" aria-hidden="true"><span>Nama role</span><span>Singkatan</span></div>}
+      {roles.map((role, index) => <div className="planner-role-row" key={role.key}>
+        <input aria-label={`Nama role ${index + 1}`} placeholder="Nama role" required maxLength={40} value={role.name}
+          onChange={event => setRoles(roles.map(row => row.key === role.key ? { ...row, name: event.target.value } : row))} />
+        <input aria-label={`Singkatan role ${index + 1}`} placeholder="cth. LP" maxLength={8} autoCapitalize="characters" spellCheck={false} value={role.abbreviation}
+          onChange={event => setRoles(roles.map(row => row.key === role.key ? { ...row, abbreviation: event.target.value.toUpperCase() } : row))} />
+        <button className="planner-delete" type="button" aria-label={`Hapus ${role.name || `role ${index + 1}`}`}
+          onClick={() => { setRoles(roles.filter(row => row.key !== role.key)); setChanged(true); }}>Hapus</button>
+      </div>)}
+      <button className="planner-secondary store-add-role" type="button" disabled={roles.length >= 50}
+        onClick={() => { setRoles([...roles, { id: "", key: crypto.randomUUID(), name: "", abbreviation: "" }]); setChanged(true); }}>Tambah role</button>
+    </fieldset>
     {error && <p className="planner-alert is-error" role="alert">{error}</p>}
     <div className="planner-fill-footer">{onClose && <button type="button" className="planner-secondary" disabled={saving} onClick={onClose}>Batal</button>}<button type="submit" className="planner-primary" disabled={saving}>{saving ? "Menyimpan…" : "Simpan pengaturan"}</button></div>
   </form>;
@@ -51,7 +69,7 @@ export function ScheduleSettingsForm({ store, settings, week, scheduleVersion, o
 export function ScheduleSettingsEditor(props: SettingsProps & { onClose: () => void }) {
   const [saving, setSaving] = useState(false);
   const close = () => { if (!saving) props.onClose(); };
-  return <Modal title="Atur sesi dan role" description={`${props.store.name} · ${props.store.time_zone}`} className="planner-settings-modal" onClose={close}>
+  return <Modal location={{ section: "Staffing", parent: "Schedule" }} title="Atur sesi dan role" description={`${props.store.name} · ${props.store.time_zone}`} className="planner-settings-modal" onClose={close}>
     <Link className="planner-settings-button store-settings-link" href={`/staffing/settings?section=schedule&store=${props.store.id}`} target="_blank" rel="noopener noreferrer">Buka Pengaturan Role dan Sesi ↗</Link>
     <ScheduleSettingsForm {...props} onClose={close} onBusyChange={setSaving} />
   </Modal>;

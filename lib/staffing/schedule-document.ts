@@ -8,7 +8,7 @@ export function committedRows(data:ScheduleWeek){
  for(const p of fragments(shifts,data.week_start,data.store.time_zone).sort((a,b)=>a.day-b.day||a.start-b.start)){
   const row=map.get(p.shift.staff_id)!,session=matchingSession(p.shift,data.store.time_zone,data.sessions)?.code||null,paint=shiftSessionColor(p.shift,data.store.time_zone,data.sessions);
   row.colors[p.day]=row.days[p.day].length && row.colors[p.day]!==session ? null : session;
-  row.days[p.day].push(`${clock(p.start)} - ${clock(p.end)}${p.continues?' (+)':''}`,shiftCaption(p.shift));
+  row.days[p.day].push(`${clock(p.start)} - ${clock(p.end)}${p.continues?' (+)':''}`,shiftCaption(p.shift,data.role_abbreviations));
   row.paints[p.day].push(paint,paint);
  }
  return[...map.values()].sort((a,b)=>a.name.localeCompare(b.name));

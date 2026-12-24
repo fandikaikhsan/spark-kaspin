@@ -10,7 +10,7 @@ import { Modal } from "./modal";
 import { TimeChip } from "./time-chip";
 type Option = {id:string;staff_id:string;full_name:string;starts_at:string;ends_at:string;version:string};
 type Evidence = {attempt_id:string;kind:string;latitude:number;longitude:number;effective_at:string};
-export function UnplannedAttendance({session}:{session:ReviewedSession}) {
+export function UnplannedAttendance({session,onChanged}:{session:ReviewedSession;onChanged?:()=>void}) {
  const router=useRouter(),reviewKey=useRef<string|null>(null),resolveKey=useRef<string|null>(null);
  const enteredInitial=localTime(session.corrected_in_at||session.check_in_at,session.time_zone,true);
  const exitedInitial=session.corrected_out_at||session.check_out_at;
@@ -34,20 +34,21 @@ export function UnplannedAttendance({session}:{session:ReviewedSession}) {
   return()=>controller.abort();
  },[session.id,session.review_version]);
  function change(){setSaved(false);setError("");reviewKey.current=null;}
+ const refresh=onChanged||router.refresh;
  async function post(action:string,data:Record<string,unknown>){
   const response=await fetch("/api/staffing/operations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,data})});
-  const result=await response.json();if(!response.ok){if(response.status===409)router.refresh();throw new Error(result.error||"Perubahan belum dapat disimpan.");}return result;
+  const result=await response.json();if(!response.ok){if(response.status===409)refresh();throw new Error(result.error||"Perubahan belum dapat disimpan.");}return result;
  }
  async function saveReview(ack=false){
   if(busy||locked||!valid||!dirty)return;setBusy(true);setError("");reviewKey.current??=crypto.randomUUID();
-  try{await post("review_unplanned",{session_id:session.id,version:session.review_version,client_id:reviewKey.current,state,note:note.trim(),correct_times:entered!==enteredInitial||exited!==exitedLocal,check_in_local:entered,check_out_local:exited,acknowledge_time_anomalies:ack});setSaved(true);router.refresh();}
+  try{await post("review_unplanned",{session_id:session.id,version:session.review_version,client_id:reviewKey.current,state,note:note.trim(),correct_times:entered!==enteredInitial||exited!==exitedLocal,check_in_local:entered,check_out_local:exited,acknowledge_time_anomalies:ack});setSaved(true);refresh();}
   catch(e){setError(e instanceof Error?e.message:"Review belum tersimpan.");}finally{setBusy(false);setConfirm(false);}
  }
  function submitReview(e:FormEvent){e.preventDefault();if(state==="confirmed")setConfirm(true);else void saveReview();}
  async function resolve(e:FormEvent){
   e.preventDefault();if(busy||locked||!mode)return;setBusy(true);setError("");resolveKey.current??=crypto.randomUUID();
   const chosen=options.find(s=>s.id===target),ownShift=options.find(s=>s.id===own);
-  try{await post("resolve_unplanned",{session_id:session.id,version:session.review_version,client_id:resolveKey.current,mode,starts_local:starts,ends_local:ends,note:reason.trim(),target_shift_id:target||null,target_version:chosen?.version,own_shift_id:own||null,own_version:ownShift?.version});setSaved(true);setMode("");router.refresh();}
+  try{await post("resolve_unplanned",{session_id:session.id,version:session.review_version,client_id:resolveKey.current,mode,starts_local:starts,ends_local:ends,note:reason.trim(),target_shift_id:target||null,target_version:chosen?.version,own_shift_id:own||null,own_version:ownShift?.version});setSaved(true);setMode("");refresh();}
   catch(e){setError(e instanceof Error?e.message:"Penanganan belum tersimpan.");}finally{setBusy(false);}
  }
  const people=[...new Map(options.filter(s=>s.staff_id!==session.staff_id).map(s=>[s.staff_id,{id:s.staff_id,name:s.full_name}])).values()];

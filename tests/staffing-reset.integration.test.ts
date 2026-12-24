@@ -65,6 +65,8 @@ beforeAll(async () => {
     insert into staffing_schedule_sessions(store_id,code,starts_at,ends_at) values(store_id,'S1','07:00','15:00');
     insert into staffing_staff(id,code,full_name,home_store_id,telegram_user_id,leave_initialized)
       values(staff_a,'STAFF-A','Employee A',store_id,7001,true),(staff_b,'STAFF-B','Employee B',store_id,7002,true);
+    insert into staffing_profile_photos(staff_id,jpeg) values(staff_a,decode('ffd8ffffd9','hex'));
+    insert into staffing_schedule_days_off(store_id,staff_id,work_date) values(store_id,staff_b,'2026-10-02');
     perform nextval('staffing_staff_code_sequence');
     insert into staffing_link_tokens values('local-invite',staff_a,now()+interval '1 day',null);
     insert into staffing_shifts(id,staff_id,store_id,label,starts_at,ends_at)
@@ -130,12 +132,12 @@ describe.sequential("Staffing-only employee reset", () => {
     expect(await snapshot(await tableNames())).toEqual(before);
   });
 
-  it("rehearses all 32 populated employee tables, then rolls every row back", async () => {
+  it("rehearses all 34 populated employee tables, then rolls every row back", async () => {
     const before = await snapshot(await tableNames());
     const sequenceBefore = await sequences();
     const result = await db.exec(resetSql);
     const report = result.flatMap(part => part.rows).filter(row => row.action === "clear");
-    expect(report).toHaveLength(32);
+    expect(report).toHaveLength(34);
     expect(report.every(row => Number(row.rows_before) > 0 && Number(row.rows_after) === 0)).toBe(true);
     expect(await snapshot(await tableNames())).toEqual(before);
     expect(await sequences()).toEqual(sequenceBefore);

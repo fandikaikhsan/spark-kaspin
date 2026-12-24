@@ -6,6 +6,7 @@ begin
   select id into v_store from public.stores where active order by is_default desc,id limit 1;
   if v_store is null then raise exception 'Active local store required'; end if;
   v_item:=public.save_inventory_item(null,'{"id":"QA-YIELD-UNIT-RAW","name":"QA Yield Unit Raw","baseUom":"g","purchasePrice":50000,"purchaseQuantity":1,"purchaseUnitName":"pack","purchaseConversion":500}');
+  insert into public.units(item_id,name,conversion) values(v_item,'kg',1000);
   v_product:=public.save_catalog_product(null,jsonb_build_object('id','QA-YIELD-UNIT-PRODUCT','name','QA Batch Product','type','menu','salesPrice',10000,'baseUom','porsi','yieldQuantity',20,'ingredients',jsonb_build_array(jsonb_build_object('kind','item','ingredientId',v_item,'quantity',1,'uom','kg'))));
   set constraints all immediate; set constraints all deferred;
   select recipe_id into v_recipe from public.products where id=v_product;

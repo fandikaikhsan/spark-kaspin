@@ -1,0 +1,667 @@
+<div id="sarkop-live-layout">
+  <div class="sd-shell">
+    <aside class="sd-rail" aria-label="Dashboard navigation">
+      <span class="sd-rail-icon sd-rail-active" data-icon="chart" aria-label="Dashboard"></span>
+      <span class="sd-rail-icon" data-icon="box" aria-label="Inventory"></span>
+      <span class="sd-rail-icon sd-rail-disabled" data-icon="cart" aria-label="Purchasing"></span>
+      <span class="sd-rail-icon" data-icon="book" aria-label="Catalogue"></span>
+      <span class="sd-rail-icon sd-rail-softer" data-icon="people" aria-label="Staffing"></span>
+      <span class="sd-rail-icon sd-rail-disabled sd-rp" aria-label="Finance">Rp</span>
+      <span class="sd-rail-icon" data-icon="settings" aria-label="Settings"></span>
+      <div class="sd-rail-space"></div>
+      <span class="sd-rail-icon" data-icon="bell" aria-label="Notifications"></span>
+      <span class="sd-rail-icon sd-account" aria-label="Admin">AD</span>
+    </aside>
+    <main class="sd-main">
+      <header class="sd-heading">
+        <h1>Tanjung Satu | Dashboard</h1>
+        <div class="sd-controls" aria-label="Dashboard view preview">
+          <div class="sd-period">
+            <div class="sd-tabs"><span class="sd-tab-active" aria-current="true"><i></i>Live</span><span>Daily</span><span>Monthly</span></div>
+            <div class="sd-date"><span data-icon="left"></span><time datetime="2026-12-10">12/10/2026</time><span data-icon="calendar"></span><span data-icon="right"></span><span data-icon="refresh"></span></div>
+          </div>
+          <span class="sd-upload"><span data-icon="upload"></span>Upload</span>
+        </div>
+      </header>
+
+      <div class="sd-row sd-row-top">
+        <section class="sd-panel sd-sales" aria-labelledby="sd-sales-title">
+          <div class="sd-sales-head">
+            <h2 id="sd-sales-title"><span data-icon="dollar"></span>Net sales</h2>
+            <span class="sd-status" data-grade="excellent" role="status" aria-label="Sales performance"><span class="sd-status-icon" data-icon="star"></span><span class="sd-status-name">Excellent</span></span>
+            <div class="sd-sales-metric">
+              <strong class="sd-net sd-figure">Rp 15.225.732</strong>
+              <div class="sd-delta"><b><i></i>4,4%</b><span>vs 7-day avg., same time</span></div>
+            </div>
+          </div>
+          <div class="sd-plot sd-plot-sales">
+            <canvas role="img" aria-label="Illustrative net sales by hour compared with the seven-day average and peak. Sales from 06:00 to 16:20 WITA are shown."></canvas>
+          </div>
+          <div class="sd-chart-key"><span><i></i>10 Dec</span><span class="sd-key-peak"><i></i>Peak</span><span class="sd-key-average"><i></i>Previous 7 days avg.</span><span class="sd-chart-time">Current hour is partial · WITA</span></div>
+        </section>
+
+        <div class="sd-kpis" aria-label="Sales metrics">
+          <section class="sd-panel sd-kpi">
+            <div class="sd-card-line"><h2><span data-icon="box"></span>Items sold</h2></div>
+            <div class="sd-kpi-body"><strong class="sd-figure">955</strong><div class="sd-delta"><b><i></i>12,5%</b><span>vs 7-day avg.</span></div></div>
+          </section>
+          <section class="sd-panel sd-kpi">
+            <div class="sd-card-line"><h2><span data-icon="receipt"></span>Transactions</h2></div>
+            <div class="sd-kpi-body"><strong class="sd-figure">315</strong><div class="sd-delta"><b><i></i>24,4%</b><span>vs 7-day avg.</span></div></div>
+          </section>
+          <section class="sd-panel sd-kpi sd-kpi-money">
+            <div class="sd-card-line"><h2><span data-icon="wallet"></span>Avg order value</h2></div>
+            <div class="sd-kpi-body"><strong class="sd-figure">Rp 48.336</strong><div class="sd-delta sd-negative"><b><i></i>16,1%</b><span>vs 7-day avg.</span></div></div>
+          </section>
+        </div>
+
+        <section class="sd-panel sd-shift" aria-labelledby="sd-shift-title">
+          <div class="sd-card-line"><h2 id="sd-shift-title"><span data-icon="person"></span>Active shift</h2><span class="sd-onshift"><i></i>On duty</span></div>
+          <div class="sd-shift-header">
+            <div><h3>Shift 3</h3><p>12:00–17:00 WITA</p></div>
+            <div class="sd-faces" aria-label="Five staff on duty"><span class="sd-person sd-person-a">RP</span><span class="sd-person sd-person-b">AP</span><span class="sd-person sd-person-c">NM</span><span class="sd-person sd-person-d">FY</span><span class="sd-person sd-person-e">+1</span></div>
+          </div>
+          <ul class="sd-roster">
+            <li><span class="sd-person sd-person-a" aria-hidden="true">RP</span><strong>Rani Putri</strong><span class="sd-role">LP</span></li>
+            <li><span class="sd-person sd-person-b" aria-hidden="true">AP</span><strong>Arif Pratama</strong><span class="sd-role">HP</span></li>
+            <li><span class="sd-person sd-person-c" aria-hidden="true">NM</span><strong>Nadia Maulana</strong><span class="sd-role">DS</span></li>
+            <li><span class="sd-person sd-person-d" aria-hidden="true">FY</span><strong>Fajar Yusuf</strong><span class="sd-role">CS</span></li>
+            <li><span class="sd-person sd-person-e" aria-hidden="true">DI</span><strong>Dina Ismail</strong><span class="sd-role">CS</span></li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="sd-row sd-row-bottom">
+        <section class="sd-panel sd-online" aria-labelledby="sd-online-title">
+          <div class="sd-card-line"><h2 id="sd-online-title"><span data-icon="globe"></span>Online platform sales</h2><label class="sd-platform"><select aria-label="Online platform"><option value="all" selected>All platforms</option><option value="grab">GrabFood</option><option value="go">GoFood</option><option value="shopee">ShopeeFood</option></select><span data-icon="down"></span></label></div>
+          <div class="sd-online-metric" aria-live="polite">
+            <strong class="sd-online-sales sd-figure">Rp 3.763.000</strong>
+            <div class="sd-delta"><b><i></i><span data-channel-delta>5,5%</span></b><span>vs 7-day avg., same time</span></div>
+          </div>
+          <div class="sd-online-chart">
+            <canvas role="img" aria-label="Illustrative hourly net sales across all three delivery platforms"></canvas>
+          </div>
+          <ul class="sd-channel-key" aria-label="Delivery platform contributions"></ul>
+          <dl class="sd-channel-stats">
+            <div><dt>Transactions</dt><dd data-channel-stat="orders">84</dd></div><div><dt>Best item</dt><dd data-channel-stat="item">Nasi Spesial Sarkop</dd></div><div><dt>Avg order value</dt><dd data-channel-stat="aov">Rp 44.798</dd></div>
+          </dl>
+        </section>
+
+        <section class="sd-panel sd-categories" aria-labelledby="sd-categories-title">
+          <div class="sd-card-line"><h2 id="sd-categories-title"><span data-icon="chart"></span>Category performance</h2></div>
+          <div class="sd-category-body">
+            <div class="sd-pie" role="img" aria-label="Share of units sold by category"></div>
+            <ul class="sd-pie-legend" aria-label="Category unit counts and shares"></ul>
+          </div>
+        </section>
+
+        <section class="sd-panel sd-products" aria-labelledby="sd-products-title">
+          <div class="sd-card-line"><h2 id="sd-products-title"><span data-icon="chart"></span>Product performance</h2></div>
+          <div class="sd-caption sd-product-subhead"><span>Top 5 by units sold</span><span>Sales share</span></div>
+          <ol class="sd-product-list" aria-label="Top five products by units sold"></ol>
+        </section>
+
+      </div>
+
+      <div class="sd-row sd-below">
+        <section class="sd-panel sd-activity" aria-labelledby="sd-activity-title">
+          <div class="sd-card-line">
+            <h2 id="sd-activity-title"><span data-icon="chart"></span>Activity by hour</h2>
+            <div class="sd-toggle" aria-label="Activity grouping">
+              <button type="button" value="categories" aria-pressed="true">Categories</button>
+              <button type="button" value="items" aria-pressed="false">Items</button>
+            </div>
+          </div>
+          <p class="sd-caption">Units sold · WITA</p>
+          <table class="sd-heatmap" aria-label="Recorded units sold by hour"></table>
+        </section>
+        <section class="sd-panel sd-risk" aria-labelledby="sd-risk-title">
+          <div class="sd-card-line"><h2 id="sd-risk-title"><span data-icon="warning-triangle"></span>Stock at risk</h2><span class="sd-risk-count">3 items</span></div>
+          <p class="sd-caption">Estimated stock · Tanjung Satu</p>
+          <ul class="sd-risk-list">
+            <li><div><strong>Beef Shortplate</strong><span>Last counted 10:15 WITA</span></div><b>3,2 kg</b></li>
+            <li><div><strong>Susu Full Cream</strong><span>Last counted 11:30 WITA</span></div><b>6 L</b></li>
+            <li><div><strong>Telur</strong><span>Last counted 09:00 WITA</span></div><b>24 pcs</b></li>
+          </ul>
+        </section>
+      </div>
+      <footer class="sd-preview-note">Sample data · Tanjung Satu</footer>
+    </main>
+  </div>
+</div>
+<style>
+  #sarkop-live-layout {
+    --sd-paper:#f7f4ed; --sd-surface:#fffdf8; --sd-fill:#f2eee6; --sd-line:#e5dfd4;
+    --sd-ink:#202428; --sd-muted:#73665a; --sd-caption:#817365; --sd-orange:#bf3e1c; --sd-orange-dark:#a9461f;
+    --sd-green:#174f3c; --sd-positive:#10ad66; --sd-negative:#e63244; --sd-peak:#e2a31a; --sd-average:#498ce3;
+    --sd-card-title-size:15px;
+    --sd-kpi-figure-size:clamp(24px,3.2cqi,42px); --sd-kpi-money-size:clamp(20px,2.65cqi,34px);
+    background:var(--sd-paper); color:var(--sd-ink);
+    font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    color-scheme:light; container:sd-dashboard / inline-size; min-width:0;
+  }
+  #sarkop-live-layout *, #sarkop-live-layout *::before, #sarkop-live-layout *::after { box-sizing:border-box; }
+  #sarkop-live-layout :is(h1,h2,h3,p,ol,ul,dl,dd) { margin:0; }
+  #sarkop-live-layout :is(ol,ul) { padding:0; list-style:none; }
+  #sarkop-live-layout :is(button,select) { font:inherit; color:inherit; }
+  #sarkop-live-layout .sd-shell { display:grid; grid-template-columns:67px minmax(0,1fr); gap:24px; padding:14px 23px 19px 19px; max-width:1800px; margin:0 auto; }
+  #sarkop-live-layout .sd-main { min-width:0; }
+  #sarkop-live-layout .sd-rail { display:flex; flex-direction:column; align-items:center; gap:10px; height:min(838px,calc(100vh - 33px)); min-height:545px; background:#191918; color:#b2afa9; border-radius:999px; padding:58px 11.5px 27px; position:sticky; top:14px; }
+  #sarkop-live-layout .sd-rail-space { flex:1; }
+  #sarkop-live-layout .sd-rail-icon { flex:none; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; }
+  #sarkop-live-layout .sd-rail-icon svg { width:21px; height:21px; }
+  #sarkop-live-layout .sd-rail-active { background:#48271e; color:#ff894d; }
+  #sarkop-live-layout .sd-rail-disabled { opacity:.35; }
+  #sarkop-live-layout .sd-rail-softer { color:#77746f; }
+  #sarkop-live-layout .sd-rp { font-size:17px; font-weight:600; letter-spacing:-.7px; }
+  #sarkop-live-layout .sd-account { border:1px solid #555b55; background:#303632; color:#fffdf8; font-size:11px; font-weight:600; }
+  #sarkop-live-layout [data-icon] { display:inline-grid; place-items:center; }
+  #sarkop-live-layout [data-icon] svg { display:block; }
+  #sarkop-live-layout .sd-heading { margin-bottom:14px; min-height:43px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  #sarkop-live-layout h1 { font-size:27px; line-height:1.2; font-weight:650; letter-spacing:-.8px; }
+  #sarkop-live-layout h2 { display:flex; align-items:center; gap:7px; font-size:var(--sd-card-title-size); line-height:1.4; font-weight:650; letter-spacing:-.2px; }
+  #sarkop-live-layout h2 > [data-icon] { flex:none; color:var(--sd-orange); }
+  #sarkop-live-layout h2 > [data-icon] svg { width:14px; height:14px; }
+  #sarkop-live-layout .sd-controls, #sarkop-live-layout .sd-period, #sarkop-live-layout .sd-tabs, #sarkop-live-layout .sd-date { display:flex; align-items:center; }
+  #sarkop-live-layout .sd-controls { min-width:0; max-width:100%; gap:8px; font-size:12px; }
+  #sarkop-live-layout .sd-period, #sarkop-live-layout .sd-upload { border:1px solid var(--sd-line); border-radius:10px; background:var(--sd-surface); min-height:43px; }
+  #sarkop-live-layout .sd-period { padding:4px; gap:7px; color:var(--sd-muted); }
+  #sarkop-live-layout .sd-tabs span { display:flex; align-items:center; gap:6px; padding:8px 16px; border-radius:6px; min-height:34px; }
+  #sarkop-live-layout .sd-tabs .sd-tab-active { background:var(--sd-fill); color:var(--sd-orange-dark); box-shadow:0 1px 3px #35241612; }
+  #sarkop-live-layout .sd-tab-active i { width:7px; height:7px; border-radius:50%; background:#e63244; }
+  #sarkop-live-layout .sd-date { gap:14px; border-left:1px solid var(--sd-line); padding:0 9px 0 14px; }
+  #sarkop-live-layout .sd-date time { min-width:104px; font-variant-numeric:tabular-nums; }
+  #sarkop-live-layout .sd-date svg, #sarkop-live-layout .sd-upload svg { width:14px; height:14px; }
+  #sarkop-live-layout .sd-upload { display:inline-flex; align-items:center; gap:7px; padding:0 12px; }
+  #sarkop-live-layout .sd-row { display:grid; gap:14px; }
+  #sarkop-live-layout .sd-row-top { grid-template-columns:minmax(0,2.17fr) minmax(0,1fr) minmax(0,24%); min-height:372px; }
+  #sarkop-live-layout .sd-row-bottom { grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,24%); min-height:391px; margin-top:14px; }
+  #sarkop-live-layout .sd-panel { background:var(--sd-surface); border:1px solid var(--sd-line); border-radius:15px; padding:22px 23px; min-width:0; }
+  #sarkop-live-layout .sd-card-line { display:flex; justify-content:space-between; align-items:center; gap:6px 10px; }
+  #sarkop-live-layout .sd-card-line h2 { min-width:0; }
+  #sarkop-live-layout .sd-caption { color:var(--sd-caption); font-size:11px; margin-top:5px; }
+  #sarkop-live-layout .sd-figure { font-variant-numeric:tabular-nums; font-weight:650; line-height:1.12; }
+  #sarkop-live-layout .sd-sales { padding:20px 28px 16px; display:flex; flex-direction:column; border-color:#e2e4e7; }
+  #sarkop-live-layout .sd-sales-head { display:grid; grid-template:"title rating" "metric metric" / minmax(0,1fr) max-content; gap:4px 12px; align-items:start; }
+  #sarkop-live-layout .sd-sales-head h2 { grid-area:title; }
+  #sarkop-live-layout .sd-sales-metric { grid-area:metric; }
+  #sarkop-live-layout .sd-sales-metric, #sarkop-live-layout .sd-online-metric { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
+  #sarkop-live-layout .sd-status { grid-area:rating; display:inline-flex; align-items:center; justify-content:center; gap:4px; height:calc(var(--sd-card-title-size) * 1.4); padding:0 8px; border-radius:999px; background:var(--sd-grade-fill); color:#fff; font-size:10px; line-height:1; font-weight:750; letter-spacing:.045em; text-transform:uppercase; }
+  #sarkop-live-layout .sd-status svg { width:11px; height:11px; stroke-width:2; }
+  #sarkop-live-layout .sd-status[data-grade="excellent"] svg { fill:currentColor; }
+  #sarkop-live-layout .sd-status[data-grade="excellent"] { --sd-grade-fill:#008447; }
+  #sarkop-live-layout .sd-status[data-grade="good"] { --sd-grade-fill:#236d50; }
+  #sarkop-live-layout .sd-status[data-grade="average"] { --sd-grade-fill:#b15113; }
+  #sarkop-live-layout .sd-status[data-grade="poor"] { --sd-grade-fill:#b53d28; }
+  #sarkop-live-layout .sd-status[data-grade="dangerous"] { --sd-grade-fill:#a51c35; }
+  #sarkop-live-layout .sd-onshift i { width:7px; height:7px; border-radius:50%; background:currentColor; }
+  #sarkop-live-layout .sd-net { display:block; font-size:clamp(31px,4.12cqi,56px); letter-spacing:-1.95px; }
+  #sarkop-live-layout .sd-delta { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 8px; color:var(--sd-caption); font-size:11px; white-space:nowrap; }
+  #sarkop-live-layout .sd-delta b { font-size:14px; font-weight:650; color:var(--sd-ink); display:inline-flex; align-items:center; gap:5px; }
+  #sarkop-live-layout .sd-delta i { width:9px; height:8px; background:var(--sd-positive); clip-path:polygon(50% 0,100% 100%,0 100%); }
+  #sarkop-live-layout .sd-delta.sd-negative i { background:var(--sd-negative); transform:rotate(180deg); }
+  #sarkop-live-layout :is(.sd-sales-metric,.sd-online-metric) .sd-delta { flex-direction:column; align-items:flex-start; gap:0; }
+  #sarkop-live-layout :is(.sd-plot-sales,.sd-online-chart) { position:relative; }
+  #sarkop-live-layout canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  #sarkop-live-layout .sd-plot-sales { min-height:166px; flex:1; margin-top:10px; }
+  #sarkop-live-layout .sd-chart-key { display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px; color:var(--sd-caption); font-size:10px; margin-top:8px; }
+  #sarkop-live-layout .sd-chart-key span { display:inline-flex; align-items:center; gap:5px; }
+  #sarkop-live-layout .sd-chart-key i { width:14px; border-top:3px solid var(--sd-orange); }
+  #sarkop-live-layout .sd-chart-key .sd-key-peak i { border-top:2px dashed var(--sd-peak); }
+  #sarkop-live-layout .sd-chart-key .sd-key-average i { border-color:var(--sd-average); }
+  #sarkop-live-layout .sd-chart-time { margin-left:auto; }
+  #sarkop-live-layout .sd-kpis { display:grid; grid-template-rows:repeat(3,minmax(0,1fr)); gap:14px; }
+  #sarkop-live-layout .sd-kpi { display:flex; flex-direction:column; gap:6px; padding:15px 18px 12px; border-color:#e2e4e7; }
+  #sarkop-live-layout .sd-kpi-body { flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:center; align-content:center; gap:3px 12px; }
+  #sarkop-live-layout .sd-kpi strong { font-size:var(--sd-kpi-figure-size); letter-spacing:-1.05px; line-height:1.05; white-space:nowrap; }
+  #sarkop-live-layout .sd-kpi-money strong { font-size:var(--sd-kpi-money-size); }
+  #sarkop-live-layout .sd-kpi .sd-delta { flex-direction:column; align-items:flex-start; gap:0; font-size:11px; }
+  #sarkop-live-layout .sd-kpi .sd-delta b { font-size:14px; line-height:1.22; }
+  #sarkop-live-layout .sd-kpi .sd-delta i { width:8px; height:7px; }
+  #sarkop-live-layout .sd-shift { display:flex; flex-direction:column; padding:20px 21px; }
+  #sarkop-live-layout .sd-onshift { font-size:11px; color:var(--sd-green); display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+  #sarkop-live-layout .sd-shift-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px 10px; margin:12px 0 13px; }
+  #sarkop-live-layout .sd-shift-header h3 { font-size:23px; font-weight:650; line-height:1.2; letter-spacing:-.6px; }
+  #sarkop-live-layout .sd-shift-header p { color:var(--sd-caption); font-size:11px; margin-top:3px; }
+  #sarkop-live-layout .sd-faces { display:flex; padding-left:6px; }
+  #sarkop-live-layout .sd-person { border-radius:50%; width:27px; height:27px; display:grid; place-items:center; font-size:9px; font-weight:650; }
+  #sarkop-live-layout .sd-faces .sd-person { width:26px; height:26px; margin-left:-6px; border:2px solid var(--sd-surface); }
+  #sarkop-live-layout .sd-person-a { background:#e2ece4; color:#254f3d; }
+  #sarkop-live-layout .sd-person-b { background:#f5e3d7; color:#8f482d; }
+  #sarkop-live-layout .sd-person-c { background:#e9eafb; color:#4c5279; }
+  #sarkop-live-layout .sd-person-d { background:#f4ebd7; color:#6d561c; }
+  #sarkop-live-layout .sd-person-e { background:#eae7df; color:#625a4d; }
+  #sarkop-live-layout .sd-roster { flex:1; display:grid; grid-template-rows:repeat(5,minmax(0,1fr)); }
+  #sarkop-live-layout .sd-roster li { display:grid; grid-template-columns:27px minmax(0,1fr) auto; align-items:center; gap:9px; padding:7px 0; }
+  #sarkop-live-layout .sd-roster li + li { border-top:1px solid #eee9e0; }
+  #sarkop-live-layout .sd-roster strong { font-size:12px; font-weight:550; }
+  #sarkop-live-layout .sd-role { font-size:11px; font-weight:550; color:var(--sd-muted); background:var(--sd-fill); border-radius:5px; padding:2px 6px; }
+  #sarkop-live-layout .sd-online { display:flex; flex-direction:column; }
+  #sarkop-live-layout .sd-platform { position:relative; flex:none; }
+  #sarkop-live-layout .sd-platform select { appearance:none; background:var(--sd-surface); border:1px solid var(--sd-line); border-radius:7px; padding:5px 25px 5px 9px; font-size:11px; }
+  #sarkop-live-layout .sd-platform [data-icon] { position:absolute; pointer-events:none; right:7px; top:50%; transform:translateY(-50%); }
+  #sarkop-live-layout .sd-platform svg { width:13px; height:13px; }
+  #sarkop-live-layout .sd-online-metric { margin:12px 0 7px; }
+  #sarkop-live-layout .sd-online-sales { font-size:clamp(27px,3.2cqi,43px); letter-spacing:-1.35px; }
+  #sarkop-live-layout .sd-online-chart { min-height:139px; flex:1; }
+  #sarkop-live-layout .sd-channel-key { display:flex; flex-wrap:wrap; column-gap:11px; row-gap:4px; margin-top:6px; color:var(--sd-caption); font-size:10px; }
+  #sarkop-live-layout .sd-channel-key li { display:inline-flex; align-items:center; gap:5px; }
+  #sarkop-live-layout .sd-channel-key i { width:7px; height:7px; border-radius:2px; }
+  #sarkop-live-layout .sd-channel-key strong { font-weight:650; color:var(--sd-ink); }
+  #sarkop-live-layout .sd-channel-stats { display:grid; grid-template-columns:.85fr 1.25fr 1fr; gap:10px; border-top:1px solid var(--sd-line); margin-top:11px; padding-top:12px; }
+  #sarkop-live-layout .sd-channel-stats > div + div { border-left:1px solid #dad4ca; padding-left:12px; }
+  #sarkop-live-layout .sd-channel-stats dt { font-size:11px; color:var(--sd-caption); }
+  #sarkop-live-layout .sd-channel-stats dd { font-size:18px; line-height:1.2; font-weight:650; letter-spacing:-.36px; margin-top:5px; }
+  #sarkop-live-layout .sd-channel-stats dd[data-channel-stat="item"] { font-size:13px; letter-spacing:0; line-height:1.32; }
+  #sarkop-live-layout .sd-products, #sarkop-live-layout .sd-categories { display:flex; flex-direction:column; }
+  #sarkop-live-layout .sd-product-subhead { display:flex; justify-content:space-between; gap:8px; }
+  #sarkop-live-layout .sd-product-list { display:grid; flex:1; grid-template-rows:repeat(5,minmax(0,1fr)); margin-top:9px; }
+  #sarkop-live-layout .sd-product-list li { display:grid; grid-template-columns:20px minmax(0,1fr) 51px; align-items:center; gap:7px; padding:8px 0; }
+  #sarkop-live-layout .sd-product-list li + li { border-top:1px solid var(--sd-line); }
+  #sarkop-live-layout .sd-rank { color:var(--sd-caption); font-size:12px; }
+  #sarkop-live-layout .sd-product-label strong { display:block; line-height:1.3; font-size:14px; font-weight:650; }
+  #sarkop-live-layout .sd-product-label small { display:block; font-size:12px; color:var(--sd-caption); margin-top:3px; }
+  #sarkop-live-layout .sd-product-share { text-align:right; font-size:15px; font-weight:650; }
+  #sarkop-live-layout .sd-categories { padding-left:21px; padding-right:21px; }
+  #sarkop-live-layout .sd-category-body { flex:1; display:grid; grid-template-columns:minmax(0,1.06fr) minmax(0,1fr); gap:19px; margin-top:9px; }
+  #sarkop-live-layout .sd-pie { width:min(100%,240px); aspect-ratio:1; place-self:center; background:#d7dadd; border-radius:50%; border:1px solid #f2ede4; }
+  #sarkop-live-layout .sd-pie-legend { min-width:0; display:grid; grid-template-rows:repeat(6,minmax(0,1fr)); }
+  #sarkop-live-layout .sd-pie-legend li { display:grid; grid-template-columns:8px minmax(0,1fr); gap:8px; align-items:center; min-height:36px; }
+  #sarkop-live-layout .sd-pie-legend li + li { border-top:1px solid var(--sd-line); }
+  #sarkop-live-layout .sd-pie-legend i { height:8px; width:8px; border-radius:2px; }
+  #sarkop-live-layout .sd-category-label strong { display:block; font-size:13px; line-height:1.3; font-weight:650; }
+  #sarkop-live-layout .sd-category-label small { display:block; margin-top:2px; color:var(--sd-caption); font-size:11px; font-variant-numeric:tabular-nums; }
+  #sarkop-live-layout .sd-below { grid-template-columns:minmax(0,2.15fr) minmax(0,1fr); margin-top:16px; }
+  #sarkop-live-layout .sd-toggle { display:inline-flex; background:var(--sd-fill); padding:2px; border:1px solid var(--sd-line); border-radius:7px; }
+  #sarkop-live-layout .sd-toggle button { border:0; background:transparent; padding:4px 8px; font-size:11px; border-radius:5px; white-space:nowrap; }
+  #sarkop-live-layout .sd-toggle button[aria-pressed="true"] { background:var(--sd-surface); color:var(--sd-orange-dark); }
+  #sarkop-live-layout .sd-heatmap { width:100%; border-spacing:3px; margin:10px -3px 0; font-size:11px; text-align:center; }
+  #sarkop-live-layout .sd-heatmap th { font-weight:550; }
+  #sarkop-live-layout .sd-heatmap tr th:first-child { text-align:left; }
+  #sarkop-live-layout .sd-heatmap td { background:color-mix(in srgb,#bb5b27 calc(var(--sd-intensity) * 1%),#f7efe5); height:25px; border-radius:3px; padding:0 3px; min-width:24px; }
+  #sarkop-live-layout .sd-risk-list li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--sd-line); }
+  #sarkop-live-layout .sd-risk-list li:last-child { border-bottom:0; }
+  #sarkop-live-layout .sd-risk-list li div span { display:block; color:var(--sd-caption); font-size:11px; }
+  #sarkop-live-layout .sd-risk-list :is(b,.sd-risk-count), #sarkop-live-layout .sd-risk-count { color:#8b512c; white-space:nowrap; }
+  #sarkop-live-layout .sd-risk-count { font-size:11px; }
+  #sarkop-live-layout .sd-preview-note { margin:13px 0 0; color:var(--sd-caption); font-size:11px; }
+  @media (min-width:1550px) { #sarkop-live-layout { zoom:1.25; } }
+  @container sd-dashboard (max-width:1150px) {
+    #sarkop-live-layout .sd-shell { grid-template-columns:55px minmax(0,1fr); gap:15px; padding:13px 15px; }
+    #sarkop-live-layout .sd-rail { padding-left:5px; padding-right:5px; }
+    #sarkop-live-layout .sd-panel { padding:17px 15px; }
+    #sarkop-live-layout .sd-row { gap:11px; }
+    #sarkop-live-layout .sd-row-top { grid-template-columns:minmax(0,1.85fr) minmax(0,.95fr) minmax(0,25%); }
+    #sarkop-live-layout .sd-row-bottom { grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,25%); }
+    #sarkop-live-layout .sd-kpis { gap:11px; }
+    #sarkop-live-layout .sd-kpi-body { gap:3px 8px; }
+    #sarkop-live-layout .sd-kpi .sd-delta b { font-size:13px; }
+    #sarkop-live-layout .sd-kpi .sd-delta { font-size:10px; }
+    #sarkop-live-layout .sd-category-body { grid-template-columns:minmax(0,1fr); gap:9px; }
+    #sarkop-live-layout .sd-pie { width:min(100%,150px); }
+    #sarkop-live-layout .sd-pie-legend li { padding:4px 0; }
+    #sarkop-live-layout .sd-chart-time { margin-left:0; }
+  }
+  @container sd-dashboard (max-width:850px) {
+    #sarkop-live-layout .sd-row-top { grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); }
+    #sarkop-live-layout .sd-shift { grid-column:1/-1; }
+    #sarkop-live-layout .sd-roster { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto; gap:0 18px; }
+    #sarkop-live-layout .sd-roster li { border-top:1px solid #eee9e0; }
+    #sarkop-live-layout .sd-row-bottom, #sarkop-live-layout .sd-below { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    #sarkop-live-layout .sd-products { grid-column:1/-1; }
+    #sarkop-live-layout .sd-activity { grid-column:1/-1; }
+  }
+  @container sd-dashboard (max-width:590px) {
+    #sarkop-live-layout .sd-shell { display:block; padding:12px; }
+    #sarkop-live-layout .sd-rail { display:none; }
+    #sarkop-live-layout .sd-row-top, #sarkop-live-layout .sd-row-bottom, #sarkop-live-layout .sd-below { grid-template-columns:minmax(0,1fr); }
+    #sarkop-live-layout .sd-sales-head { gap:4px 8px; align-items:center; }
+    #sarkop-live-layout .sd-kpis { grid-template-rows:auto; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+    #sarkop-live-layout .sd-kpi { padding:10px 7px; }
+    #sarkop-live-layout .sd-main { --sd-card-title-size:13px; --sd-kpi-figure-size:clamp(17px,4.4cqi,23px); --sd-kpi-money-size:clamp(15px,4cqi,21px); }
+    #sarkop-live-layout .sd-kpi h2 { overflow-wrap:break-word; }
+    #sarkop-live-layout h2 { gap:5px; }
+    #sarkop-live-layout h2 > [data-icon] svg { width:11px; height:11px; }
+    #sarkop-live-layout .sd-kpi strong { letter-spacing:-.45px; }
+    #sarkop-live-layout .sd-kpi .sd-delta b { font-size:11px; }
+    #sarkop-live-layout .sd-kpi .sd-delta { font-size:9px; min-width:0; gap:0; }
+    #sarkop-live-layout .sd-channel-stats > div + div { padding-left:7px; }
+    #sarkop-live-layout .sd-roster { display:block; }
+    #sarkop-live-layout .sd-upload { display:none; }
+    #sarkop-live-layout .sd-period { min-width:0; flex-wrap:wrap; }
+    #sarkop-live-layout .sd-tabs span { padding:6px 9px; }
+    #sarkop-live-layout .sd-date { padding:0 4px 0 7px; gap:6px; }
+    #sarkop-live-layout .sd-date time { min-width:0; }
+    #sarkop-live-layout h1 { font-size:23px; }
+    #sarkop-live-layout .sd-heatmap :is(th,td):nth-child(even) { display:none; }
+    #sarkop-live-layout .sd-heatmap :is(th,td):last-child { display:table-cell; }
+  }
+  @container sd-dashboard (max-width:355px) {
+    #sarkop-live-layout .sd-date :is([data-icon="left"],[data-icon="right"]) { display:none; }
+    #sarkop-live-layout .sd-tabs span { padding-left:7px; padding-right:7px; }
+    #sarkop-live-layout .sd-heatmap { table-layout:fixed; }
+    #sarkop-live-layout .sd-heatmap :is(th,td):first-child { width:38%; overflow-wrap:anywhere; }
+    #sarkop-live-layout .sd-heatmap td { min-width:0; }
+    #sarkop-live-layout .sd-activity .sd-card-line { flex-wrap:wrap; }
+  }
+</style>
+<script>
+(() => {
+  const root = document.getElementById("sarkop-live-layout");
+  const find = selector => root.querySelector(selector);
+  const fmt = new Intl.NumberFormat("id-ID");
+  const pct = new Intl.NumberFormat("id-ID", {minimumFractionDigits:1, maximumFractionDigits:1});
+  const categoryPct = new Intl.NumberFormat("id-ID", {maximumFractionDigits:1});
+  const money = value => "Rp " + fmt.format(Math.round(value));
+  const svg = "http://www.w3.org/2000/svg";
+  const iconPaths = {
+    chart:"M4 4v16h16M7 15l4-5 4 3 5-7",
+    dollar:"M12 2v20m5-16H9a3 3 0 1 0 0 6h6a3 3 0 1 1 0 6H6",
+    globe:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm0 0c2.5-2.7 3.8-6 3.8-10S14.5 4.7 12 2c-2.5 2.7-3.8 6-3.8 10s1.3 7.3 3.8 10ZM2.2 12h19.6",
+    person:"M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2",
+    box:"M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9M8 5.25l8 4.5v3",
+    cart:"M3 4h2l2 11h11l2-8H6m3 13h.01m7 0h.01",
+    book:"M3 5c3.5-1 6.5 0 9 2v14c-2.5-2-5.5-3-9-2V5Zm9 2c2.5-2 5.5-3 9-2v14c-3.5-1-6.5 0-9 2",
+    people:"M15.8 7.2a3.1 3.1 0 0 0-2-2.85M21 19v-2a3.4 3.4 0 0 0-3.1-3.4M16 19v-2a3.4 3.4 0 0 0-3.4-3.4H6.4A3.4 3.4 0 0 0 3 17v2M9.5 4.2a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Z",
+    settings:"m10 3-.6 2.6-2 .9-2.4-.9-2 3.4 2 1.8v2.5l-2 1.7 2 3.4 2.4-.9 2 .9.6 2.6h4l.6-2.6 2-.9 2.4.9 2-3.4-2-1.7v-2.5l2-1.8-2-3.4-2.4.9-2-.9L14 3h-4Zm2 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
+    bell:"M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0",
+    left:"m15 6-6 6 6 6",right:"m9 6 6 6-6 6",down:"m6 9 6 6 6-6",
+    calendar:"M8 3v4m8-4v4M4 9h16M4 5h16v15H4z",
+    refresh:"M20 10a8 8 0 1 0-1.6 7M20 4v6h-6",
+    upload:"M12 16V4m-4 4 4-4 4 4m-12 6v6h16v-6",
+    receipt:"M6 3l2 2 2-2 2 2 2-2 2 2 2-2v18l-2-2-2 2-2-2-2 2-2-2-2 2V3Zm3 6h6m-6 4h4m-4 4h6",
+    wallet:"M5 6h14v13H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h13v3m1 5h-4a2 2 0 1 0 0 4h4",
+    star:"m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14l-5-4.87 6.91-1.01L12 2Z",
+    "thumb-up":"M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3l4-8a3 3 0 0 1 3 3v4h5a2 2 0 0 1 1.95 2.44l-1.46 7A3.2 3.2 0 0 1 16.4 21H7",
+    minus:"M5 12h14",
+    "thumb-down":"M7 14V3H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3l4 8a3 3 0 0 0 3-3v-4h5a2 2 0 0 0 1.95-2.44l-1.46-7A3.2 3.2 0 0 0 16.4 3H7",
+    "warning-triangle":"M10.3 4.3 2.6 18a1.6 1.6 0 0 0 1.4 2.4h16a1.6 1.6 0 0 0 1.4-2.4L13.7 4.3a2 2 0 0 0-3.4 0Z M12 9v4m0 3.5h.01"
+  };
+  const grades = {
+    excellent:["Excellent","star"], good:["Good","thumb-up"], average:["Average","minus"],
+    poor:["Poor","thumb-down"], dangerous:["Dangerous","warning-triangle"]
+  };
+  const [gradeLabel, gradeIcon] = grades[find(".sd-status").dataset.grade];
+  find(".sd-status-icon").dataset.icon = gradeIcon;
+  find(".sd-status-name").textContent = gradeLabel;
+
+  root.querySelectorAll("[data-icon]").forEach(host => {
+    const icon = document.createElementNS(svg, "svg");
+    for (const [name, value] of Object.entries({viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":"1.65","stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"})) icon.setAttribute(name, value);
+    const path = document.createElementNS(svg, "path");
+    path.setAttribute("d", iconPaths[host.dataset.icon]);
+    icon.append(path);
+    host.append(icon);
+  });
+
+  const netSales = 15225732;
+  const productRows = [
+    ["Nasi Spesial Sarkop", 93, 1858215],
+    ["Nasi Ayam Smokey Palu", 47, 630000],
+    ["Nasi Beef Shortplate", 39, 620000],
+    ["Indomie Goreng", 36, 540000],
+    ["Cosu Sarkop", 33, 594000]
+  ];
+  for (const [index, [name, units, sales]] of productRows.entries()) {
+    const row = document.createElement("li");
+    row.innerHTML = '<span class="sd-rank"></span><div class="sd-product-label"><strong></strong><small></small></div><span class="sd-product-share"></span>';
+    row.querySelector(".sd-rank").textContent = index + 1;
+    row.querySelector("strong").textContent = name;
+    row.querySelector("small").textContent = fmt.format(units) + " unit · " + money(sales);
+    row.querySelector(".sd-product-share").textContent = pct.format(sales / netSales * 100) + "%";
+    find(".sd-product-list").append(row);
+  }
+
+  const categories = [
+    ["Nasi Andalan Sarkop", 248, "#bf3e1c"], ["Mie Instan", 209, "#e9ae24"],
+    ["Minuman Andalan Sarkop", 158, "#174f3c"], ["02 Nasi Goreng", 119, "#edb197"],
+    ["04 Snack", 95, "#8291ad"], ["Other categories", 126, "#d7dadd"]
+  ];
+  const totalUnits = categories.reduce((total, [,units]) => total + units, 0);
+  let stop = 0;
+  const stops = [];
+  for (const [name, units, color] of categories) {
+    const share = units / totalUnits * 100;
+    stops.push(color + " " + stop + "% " + (stop + share) + "%");
+    stop += share;
+    const item = document.createElement("li");
+    item.innerHTML = '<i aria-hidden="true"></i><div class="sd-category-label"><strong></strong><small></small></div>';
+    item.querySelector("i").style.background = color;
+    item.querySelector("strong").textContent = name;
+    item.querySelector("small").textContent = fmt.format(units) + " porsi - " + categoryPct.format(share) + "%";
+    find(".sd-pie-legend").append(item);
+  }
+  find(".sd-pie").style.background = "conic-gradient(" + stops.join(",") + ")";
+  find(".sd-pie").setAttribute("aria-label", "Share of " + totalUnits + " units sold. " + categories.map(([name, units])=>name + " " + units).join(", "));
+
+  const salesChart = find(".sd-plot-sales canvas");
+  const channelChart = find(".sd-online-chart canvas");
+  const actualShape = [170, 410, 620, 880, 1460, 1910, 3100, 1220, 1750, 1250, 450];
+  const actualShapeTotal = actualShape.reduce((total,value) => total + value, 0);
+  const actual = actualShape.map(value => value / actualShapeTotal * netSales / 1000);
+  const averageShape = [180,450,670,920,1210,1560,2050,1620,1440,1280,530];
+  const averageShapeTotal = averageShape.reduce((total,value) => total + value, 0);
+  const average = [
+    ...averageShape.map(value => value / averageShapeTotal * netSales / 1.044 / 1000),
+    960,1190,1430,1890,1570,1170
+  ];
+  const peaks = [400,570,900,1300,1940,2400,3660,2320,2070,1820,1490,1550,2050,2500,3050,2470,1980];
+  const channelData = {
+    grab:{label:"GrabFood", baseline:1828153, orders:41, item:"Nasi Spesial Sarkop", color:"#19764f", fill:"#6eae90", trend:[92,140,120,180,370,256,314,229,129,110,60]},
+    go:{label:"GoFood", baseline:1174322, orders:27, item:"Nasi Beef Shortplate", color:"#8d2938", fill:"#a85862", trend:[40,66,51,90,170,225,175,155,90,43,20]},
+    shopee:{label:"ShopeeFood", baseline:564103, orders:16, item:"Nasi Ayam Smokey Palu", color:"#ad6c10", fill:"#eab54c", trend:[22,35,26,48,74,99,120,75,60,49,30]}
+  };
+  const allChannels = Object.values(channelData);
+  const channelSales = channel => channel.trend.reduce((total,value) => total + value, 0) * 1000;
+  const combined = allChannels.reduce((all,channel) => ({
+    sales:all.sales + channelSales(channel), orders:all.orders + channel.orders, baseline:all.baseline + channel.baseline
+  }), {sales:0,orders:0,baseline:0});
+  combined.item = "Nasi Spesial Sarkop";
+  const selector = find(".sd-platform select");
+  const colors = getComputedStyle(root);
+  const chartColors = {
+    line:colors.getPropertyValue("--sd-line").trim(),
+    ink:colors.getPropertyValue("--sd-caption").trim(),
+    main:colors.getPropertyValue("--sd-orange").trim(),
+    average:colors.getPropertyValue("--sd-average").trim(),
+    peak:colors.getPropertyValue("--sd-peak").trim()
+  };
+
+  function drawChart(canvas, chart) {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    const scale = Math.min((window.devicePixelRatio || 1) * (parseFloat(getComputedStyle(root).zoom) || 1), 2.5);
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.scale(scale, scale);
+    const marginLeft = chart.full ? 43 : 34;
+    const marginRight = 13;
+    const marginTop = 9;
+    const baseline = height - 21;
+    const x = index => marginLeft + (index + .5) * (width - marginLeft - marginRight) / chart.count;
+    const y = value => baseline - value * (baseline - marginTop) / chart.max;
+    ctx.font = "10px Inter, system-ui, sans-serif";
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "right";
+    const ticks = [0, chart.max / 2, chart.max];
+    if (chart.full) {
+      const cutoff = x(actual.length - .5);
+      ctx.fillStyle = "#f4f0e9";
+      ctx.fillRect(cutoff, marginTop, width - marginRight - cutoff, baseline - marginTop);
+    }
+    for (const value of ticks) {
+      const position = y(value);
+      ctx.beginPath();
+      ctx.moveTo(marginLeft, position);
+      ctx.lineTo(width - marginRight, position);
+      ctx.strokeStyle = chartColors.line;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = chartColors.ink;
+      const unit = chart.max >= 1000 ? " jt" : " rb";
+      const label = chart.max >= 1000 ? new Intl.NumberFormat("id-ID", {maximumFractionDigits:1}).format(value / 1000) : fmt.format(value);
+      ctx.fillText(value === 0 ? "Rp 0" : label + unit, marginLeft - 6, position);
+    }
+    ctx.textAlign = "center";
+    for (let index = 0; index < chart.count; index += (width < 300 ? 4 : chart.full ? 2 : 2)) {
+      ctx.fillText(String(6 + index).padStart(2, "0") + ":00", x(index), height - 8);
+    }
+    function trace(values) {
+      ctx.beginPath();
+      ctx.moveTo(x(0), y(values[0]));
+      values.slice(1).forEach((value, index) => ctx.lineTo(x(index + 1), y(value)));
+    }
+    if (chart.bands) {
+      let lower = Array(chart.count).fill(0);
+      const outlines = [];
+      ctx.lineJoin = "round";
+      for (const band of chart.bands) {
+        const upper = band.trend.map((value,index) => lower[index] + value);
+        trace(upper);
+        for (let index = lower.length - 1; index >= 0; index--) ctx.lineTo(x(index), y(lower[index]));
+        ctx.closePath();
+        const gradient = ctx.createLinearGradient(0, y(Math.max(...upper)), 0, y(Math.min(...lower)));
+        gradient.addColorStop(0, band.fill + "82");
+        gradient.addColorStop(1, band.fill + "00");
+        ctx.fillStyle = gradient;
+        ctx.fill();
+        outlines.push({values:upper, color:band.color});
+        lower = upper;
+      }
+      ctx.lineWidth = 2.2;
+      for (const line of outlines) {
+        trace(line.values);
+        ctx.strokeStyle = line.color;
+        ctx.stroke();
+      }
+      return;
+    }
+    const mainSeries = chart.main;
+    const mainColor = chart.full ? chartColors.main : chart.color;
+    trace(mainSeries);
+    ctx.lineTo(x(mainSeries.length - 1), baseline);
+    ctx.lineTo(x(0), baseline);
+    ctx.closePath();
+    const gradient = ctx.createLinearGradient(0, marginTop, 0, baseline);
+    gradient.addColorStop(0, mainColor + "2b");
+    gradient.addColorStop(1, mainColor + "04");
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    const series = chart.full ? [
+      {values:peaks, color:chartColors.peak, dash:[4,4], width:1.6},
+      {values:average, color:chartColors.average, dash:[], width:1.9}
+    ] : [];
+    series.push({values:mainSeries, color:mainColor, dash:[], width:2.45});
+    ctx.lineJoin = "round";
+    for (const line of series) {
+      trace(line.values);
+      ctx.strokeStyle = line.color;
+      ctx.lineWidth = line.width;
+      ctx.setLineDash(line.dash);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(x(mainSeries.length - 1), y(mainSeries.at(-1)), 3.2, 0, 2 * Math.PI);
+    ctx.fillStyle = mainColor;
+    ctx.fill();
+  }
+  function drawMain() { drawChart(salesChart, {main:actual, max:4000, count:17, full:true}); }
+  function drawChannel() {
+    const channel = channelData[selector.value];
+    if (channel) {
+      const max = Math.ceil(Math.max(...channel.trend) / 100) * 100;
+      drawChart(channelChart, {main:channel.trend, color:channel.color, max, count:channel.trend.length, full:false});
+    } else {
+      drawChart(channelChart, {bands:allChannels, max:800, count:allChannels[0].trend.length, full:false});
+    }
+  }
+  function updateChannel() {
+    const channel = channelData[selector.value];
+    const summary = channel ? {...channel,sales:channelSales(channel)} : combined;
+    const difference = (summary.sales / summary.baseline - 1) * 100;
+    const delta = find("[data-channel-delta]");
+    delta.textContent = pct.format(Math.abs(difference)) + "%";
+    delta.setAttribute("aria-label", pct.format(difference) + "% change");
+    delta.closest(".sd-delta").classList.toggle("sd-negative", difference < 0);
+    find(".sd-online-sales").textContent = money(summary.sales);
+    find('[data-channel-stat="orders"]').textContent = fmt.format(summary.orders);
+    find('[data-channel-stat="item"]').textContent = summary.item;
+    find('[data-channel-stat="aov"]').textContent = money(summary.sales / summary.orders);
+    const key = find(".sd-channel-key");
+    key.replaceChildren();
+    for (const part of channel ? [channel] : allChannels) {
+      const item = document.createElement("li");
+      const swatch = document.createElement("i");
+      swatch.style.background = part.fill;
+      item.append(swatch, part.label);
+      if (!channel) {
+        const share = document.createElement("strong");
+        share.textContent = pct.format(channelSales(part) / summary.sales * 100) + "%";
+        item.append(share);
+      }
+      key.append(item);
+    }
+    channelChart.setAttribute("aria-label", channel ? "Illustrative " + channel.label + " net sales by hour" :
+      "Illustrative stacked hourly net sales. " + allChannels.map(part => part.label + " contributed " + money(channelSales(part))).join(", "));
+    drawChannel();
+  }
+  selector.addEventListener("change", updateChannel);
+  new ResizeObserver(drawMain).observe(salesChart);
+  new ResizeObserver(drawChannel).observe(channelChart);
+  drawMain();
+  updateChannel();
+
+  const categoryHours = [
+    [3,7,13,18,19,26,53,44,31,24,10],
+    [7,8,11,12,16,25,24,30,31,29,16],
+    [4,6,8,11,18,19,24,23,26,13,6],
+    [2,4,5,8,6,13,22,19,19,14,7],
+    [2,4,5,6,7,9,12,14,11,15,10]
+  ];
+  const itemHours = [
+    [1,2,2,6,7,9,21,18,12,11,4],
+    [0,1,1,3,4,5,10,8,6,6,3],
+    [0,1,1,2,4,4,8,7,6,4,2],
+    [1,1,2,2,3,4,5,4,5,5,4],
+    [0,1,1,2,3,3,4,6,7,5,1]
+  ];
+  function drawActivity(group) {
+    const table = find(".sd-heatmap");
+    const rows = group === "items" ? productRows : categories.slice(0,5);
+    const hours = group === "items" ? itemHours : categoryHours;
+    const max = Math.max(...hours.flat());
+    const header = document.createElement("thead");
+    const headRow = header.insertRow();
+    const heading = document.createElement("th");
+    heading.scope = "col";
+    heading.textContent = group === "items" ? "Item" : "Category";
+    headRow.append(heading);
+    for (let hour = 6; hour <= 16; hour++) {
+      const cell = document.createElement("th");
+      cell.scope = "col";
+      cell.textContent = String(hour).padStart(2,"0");
+      headRow.append(cell);
+    }
+    const body = document.createElement("tbody");
+    for (const [index, rowData] of rows.entries()) {
+      const row = body.insertRow();
+      const label = document.createElement("th");
+      label.scope = "row";
+      label.textContent = rowData[0];
+      row.append(label);
+      for (const value of hours[index]) {
+        const cell = row.insertCell();
+        cell.style.setProperty("--sd-intensity", Math.round(value / max * 59));
+        cell.textContent = value;
+      }
+    }
+    table.replaceChildren(header, body);
+    root.querySelectorAll(".sd-toggle button").forEach(button => button.setAttribute("aria-pressed", String(button.value === group)));
+  }
+  root.querySelectorAll(".sd-toggle button").forEach(button => button.addEventListener("click", () => drawActivity(button.value)));
+  drawActivity("categories");
+})();
+</script>

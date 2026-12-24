@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { StaffingHeader } from "./navigation";
+import { useSearchParams } from "next/navigation";
+import { DetailHeading } from "../detail-heading";
+import table from "../items.module.css";
 import { OperationForm } from "./operation-form";
 import { AttendanceList, LeaveList } from "./record-lists";
 import { SchedulePreferencesEditor } from "./schedule-preferences-editor";
@@ -9,12 +11,14 @@ import type { Staff } from "@/lib/staffing/model";
 import { Warnings } from "./warnings";
 import { Finance } from "./finance";
 import { TimeChip } from "./time-chip";
+import { StaffPhotoInput } from "./staff-avatar";
 import { ArrowIcon } from "./modal";
 import { localTime } from "@/lib/staffing/model";
 import { rupiah, requestNeedsAction, type StaffDetail } from "@/lib/staffing/operations-model";
 const tabs = [["jadwal", "Jadwal & Absensi"], ["izin", "Izin & sakit"], ["keuangan", "Keuangan"], ["peringatan", "Peringatan"], ["preferensi", "Preferensi Jadwal"]];
 
-export function StaffProfile({ detail, canConfigure, peers = [], initialTab = "jadwal" }: { detail: StaffDetail; peers?: Staff[]; canConfigure: boolean; initialTab?: string }) {
+export function StaffProfile({ detail, peers = [], initialTab = "jadwal" }: { detail: StaffDetail; peers?: Staff[]; initialTab?: string }) {
+  const search = useSearchParams();
   const requestedTab = initialTab === "sp" ? "peringatan" : ["kasbon", "bonus", "payroll"].includes(initialTab) ? "keuangan" : initialTab === "absensi" ? "jadwal" : initialTab;
   const [tab, setTab] = useState(tabs.some(([id]) => id === requestedTab) ? requestedTab : "jadwal");
   const [invitation, setInvitation] = useState("");
@@ -38,11 +42,21 @@ export function StaffProfile({ detail, canConfigure, peers = [], initialTab = "j
     izin: detail.requests.filter(request => request.kind !== "cash_advance" && requestNeedsAction(request)).length,
     keuangan: detail.requests.filter(request => request.kind === "cash_advance" && requestNeedsAction(request)).length,
   };
-  return <main className="ops-shell">
-    <StaffingHeader title={profile.full_name} subtitle={`${profile.code} · ${detail.store.name} · ${profile.telegram_linked ? "Telegram tertaut" : "Telegram belum tertaut"}`} current="staff" canConfigure={canConfigure} />
-    <div className="ops-breadcrumb"><Link className="ops-inline-link" href="/staffing/staff"><ArrowIcon direction="left" /> Semua staff</Link><span className={`ops-badge ${profile.active ? "is-confirmed" : "is-cancelled"}`}>{profile.active ? "Aktif" : "Nonaktif"}</span></div>
+  const store = search.get("store");
+  const fromActivities = search.get("from") === "activities";
+  const parent = {
+    label: fromActivities ? "Activities" : "Staff Management",
+    destination: { href: `/staffing/${fromActivities ? "activities" : "staff"}${store ? "?" + new URLSearchParams({ store }) : ""}` },
+  };
+  return <main className="ops-shell staffing-page">
+    <DetailHeading section="Staffing" parents={[parent]} back={parent} className={table.detailTitleCard}
+      actions={<span className={`ops-badge ${profile.active ? "is-confirmed" : "is-cancelled"}`}>{profile.active ? "Aktif" : "Nonaktif"}</span>}>
+      <h1>{profile.full_name}</h1>
+    </DetailHeading>
+    <p className="ops-muted">{profile.code} · {detail.store.name} · {profile.telegram_linked ? "Telegram tertaut" : "Telegram belum tertaut"}</p>
     <div className="ops-metrics"><div><span>Saldo izin berbayar</span><strong>{detail.money.leave_balance === null ? "Belum dicatat" : `${detail.money.leave_balance} hari`}</strong></div><div><span>Jatah kasbon tersedia</span><strong>{rupiah(detail.money.available)}</strong></div><div><span>Kasbon belum lunas</span><strong>{rupiah(detail.money.outstanding)}</strong></div><div><span>Payroll terakhir</span><strong>{detail.payrolls[0] ? rupiah(detail.payrolls[0].result.net_pay) : "Belum ada payroll"}</strong></div></div>
     <details className="ops-panel"><summary>Pengaturan Profil</summary>
+      <StaffPhotoInput staffId={profile.id} name={profile.full_name} />
       <OperationForm action="profile" data={{ staff_id: profile.id }} label="Simpan profil" blocked={inviting} actions={<button type="button" className="ops-telegram-button" onClick={invite} disabled={profile.telegram_linked || !profile.active} title={profile.telegram_linked ? "Akun Telegram sudah tertaut" : !profile.active ? "Aktifkan staff untuk membuat undangan" : undefined}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.7 3.4 18.2 20c-.3 1.2-1 1.5-2 .9l-5.4-4-2.6 2.5c-.3.3-.5.5-1 .5l.4-5.5 10-9c.4-.4-.1-.6-.7-.2L4.6 13 0 11.5c-1-.3-1.1-1 .2-1.5l20-7.7c1-.4 1.8.2 1.5 1.1Z" /></svg>
         {inviting ? "Membuat undangan…" : profile.telegram_linked ? "Telegram tertaut" : "Buat undangan Telegram"}</button>}><label>Nama lengkap<input name="full_name" defaultValue={profile.full_name} maxLength={120} required /></label><label>Gender<select name="gender" defaultValue={profile.gender || ""}><option value="">Belum diisi</option><option value="pria">Pria</option><option value="wanita">Wanita</option></select></label><label>Plafon kasbon (Rp)<input name="ceiling" type="number" min={0} step={1} defaultValue={profile.cash_advance_ceiling ?? ""} /><small>Kosong berarti belum ditetapkan. Penurunan plafon tidak menghapus utang berjalan.</small></label><label className="ops-check"><input type="checkbox" name="active" defaultChecked={profile.active} />Staff aktif</label></OperationForm>

@@ -3,9 +3,9 @@ import { createSessionToken } from "@/lib/auth/session";
 import { ItemError } from "@/lib/items/model";
 import { canManageItems } from "@/lib/items/auth";
 
-const mocks = vi.hoisted(() => ({ cookie: undefined as string | undefined, list: vi.fn(), save: vi.fn(), remove: vi.fn() }));
+const mocks = vi.hoisted(() => ({ cookie: undefined as string | undefined, list: vi.fn(), save: vi.fn(), remove: vi.fn(), archive:vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => mocks.cookie ? { value: mocks.cookie } : undefined }) }));
-vi.mock("@/lib/items/service", () => ({ listItems: mocks.list, saveItem: mocks.save, deleteItem: mocks.remove }));
+vi.mock("@/lib/items/service", () => ({ listItems: mocks.list, saveItem: mocks.save, deleteItem: mocks.remove, setItemActive:mocks.archive }));
 import { GET, POST } from "@/app/api/items/route";
 import { PATCH, DELETE } from "@/app/api/items/[id]/route";
 
@@ -66,5 +66,15 @@ describe("Items access is restricted to managers and owners", () => {
     expect((await DELETE(request("DELETE"), context)).status).toBe(409);
     mocks.save.mockRejectedValueOnce(new ItemError("Item not found", 404));
     expect((await PATCH(request("PATCH", item), context)).status).toBe(404);
+  });
+  it("requires manager access for archiving and validates the action", async()=>{
+    expect((await PATCH(request("PATCH",{action:"archive"}),context)).status).toBe(401);
+    expect(mocks.archive).not.toHaveBeenCalled();
+    mocks.cookie=await createSessionToken({userId:"manager",username:"manager",role:"admin"});
+    expect((await PATCH(request("PATCH",{action:"archive"}),context)).status).toBe(200);
+    expect(mocks.archive).toHaveBeenLastCalledWith(id,false);
+    expect((await PATCH(request("PATCH",{action:"restore"}),context)).status).toBe(200);
+    expect(mocks.archive).toHaveBeenLastCalledWith(id,true);
+    expect((await PATCH(request("PATCH",{action:"delete"}),context)).status).toBe(400);
   });
 });

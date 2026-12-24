@@ -20,7 +20,7 @@ function WarningDialog({ id, staff, today, points, onClose, onUpdated }: { id: s
   }catch(err){setError(err instanceof Error?err.message:"Perubahan belum tersimpan.");}finally{setBusy(false);}}
   const required: [keyof NonNullable<typeof doc>["data"],string,number][] = [["subject","perihal",5],["letter_date","tanggal surat",1],["incident_date","tanggal kejadian",1],["job_title","jabatan staf",1],["incident_place","tempat kejadian",1],["chronology","kronologi",20],["findings","hasil pemeriksaan",10],["policy_reference","dasar aturan",5],["corrective_actions","tindakan perbaikan",10],["consequences","tindak lanjut",5],["monitoring_start","pembinaan mulai",1],["monitoring_end","pembinaan selesai",1],["issue_city","kota penerbitan",1],["signer_name","nama penerbit",1],["signer_role","jabatan penerbit",1]];
   const missing=doc?required.filter(([field,,min])=>String(doc.data[field]||"").trim().length<min).map(([,label])=>label):[];
-  return <Modal title={editing?"Edit draft SP":doc?.number||"Draft surat peringatan"} description={`${staff.profile.full_name} · ${staff.profile.code}`} onClose={onClose} wide>
+  return <Modal location={{ section: "Staffing", parent: "Staff Management" }} title={editing?"Edit draft SP":doc?.number||"Draft surat peringatan"} description={`${staff.profile.full_name} · ${staff.profile.code}`} onClose={onClose} wide>
     {error&&<p className="ops-error"role="alert">{error} <button type="button"className="ops-link"onClick={()=>{setError("");refresh();}}>Muat ulang data</button></p>}
     {!doc?<p className="ops-muted"role="status">Memuat surat…</p>:editing?<WarningForm staff={staff}today={today}warning={doc}onCancel={()=>setEditing(false)}onSaved={()=>{setEditing(false);refresh();}}/>:<>
       <div className="ops-section-heading"><div><span className={`ops-badge is-${doc.status==="issued"?"confirmed":doc.status==="revoked"?"rejected":"pending"}`}>{warningStateLabels[doc.status]}</span><p className="ops-muted">{doc.data.subject||"Perihal belum diisi"}</p></div>{doc.status==="draft"&&<button type="button"className="ops-secondary"disabled={busy}onClick={()=>setEditing(true)}>Edit draft</button>}</div>
@@ -54,7 +54,7 @@ function PointAdjustment({ staffId, points, onClose, onSaved }: { staffId:string
       const result=await response.json();if(!response.ok)throw new Error(result.error||"Perubahan belum tersimpan.");onSaved();
     }catch(err){setError(err instanceof Error?err.message:"Perubahan belum tersimpan.");}finally{setBusy(false);}
   }
-  return <Modal title="Ubah poin" onClose={onClose}><form className="ops-form"onSubmit={submit}><fieldset disabled={busy}>
+  return <Modal location={{ section: "Staffing", parent: "Staff Management" }} title="Ubah poin" onClose={onClose}><form className="ops-form"onSubmit={submit}><fieldset disabled={busy}>
     <div className="ops-field-pair"><label>Poin saat ini<input value={`${points.balance} poin`}readOnly/></label><label>Total poin baru<input type="number"min={0}max={1000000}step={1}required autoFocus value={amount}onChange={event=>setAmount(event.target.value)}/></label></div>
     {Number.isSafeInteger(target)&&target>=0&&target<=1000000&&<p className="ops-muted"aria-live="polite">{points.balance} → {target} poin{delta!==0&&` (${delta>0?"+":""}${delta})`}</p>}
     <label>Alasan perubahan<textarea required minLength={5}maxLength={2000}rows={3}value={reason}onChange={event=>setReason(event.target.value)}placeholder="Jelaskan dasar perubahan poin"/></label>
@@ -88,7 +88,7 @@ export function Warnings({ staff, today }: { staff:StaffDetail;today:string }) {
       <td><span className={`ops-badge${row.status==="draft"?" is-pending":row.status==="revoked"?" is-rejected":row.status==="issued"?" is-confirmed":""}`}>{row.status==="recorded"?"Tercatat":warningStateLabels[row.status]}</span></td>
     </tr>)}</tbody></table>{!rows.length&&<p className="ops-empty">Belum ada riwayat yang sesuai.</p>}</div>
   </section>
-  {newLetter&&<Modal title="Buat surat peringatan"description={`${staff.profile.full_name} · ${staff.store.name}`}onClose={()=>setNewLetter(false)}wide><WarningForm staff={staff}today={today}onCancel={()=>setNewLetter(false)}onSaved={id=>{setNewLetter(false);setSelected(id);refresh();}}/></Modal>}
+  {newLetter&&<Modal location={{ section: "Staffing", parent: "Staff Management" }} title="Buat surat peringatan"description={`${staff.profile.full_name} · ${staff.store.name}`}onClose={()=>setNewLetter(false)}wide><WarningForm staff={staff}today={today}onCancel={()=>setNewLetter(false)}onSaved={id=>{setNewLetter(false);setSelected(id);refresh();}}/></Modal>}
   {selected&&<WarningDialog key={selected}id={selected}staff={staff}today={today}points={data.points}onClose={()=>setSelected(null)}onUpdated={refresh}/>}
   {adjusting&&<PointAdjustment staffId={staff.profile.id}points={data.points}onClose={()=>setAdjusting(false)}onSaved={()=>{setAdjusting(false);refresh();}}/>}
   </div>;

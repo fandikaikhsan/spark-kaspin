@@ -1,0 +1,7 @@
+.rosterTable thead th:nth-child(n) { width: auto; }
+.rosterTable thead th:first-child { width: 27%; }
+.rosterTable thead th:nth-child(2), .rosterTable thead th:last-child { width: 9%; }
+.rosterTable tbody tr:has(a) { cursor: pointer; }
+.rosterTable tbody tr:has(a):hover { background: var(--paper); }
+.name { text-decoration: none; }
+.name:hover { text-decoration: underline; }

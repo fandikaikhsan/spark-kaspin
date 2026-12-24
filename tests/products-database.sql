@@ -66,7 +66,7 @@ begin
   perform public.delete_catalog_product(v_variant); perform public.delete_catalog_product(v_addon); perform public.delete_catalog_product(v_menu);
   set constraints all immediate;
   if exists(select 1 from public.recipes where id=v_recipe) or exists(select 1 from public.recipe_ingredients where recipe_id=v_recipe) then raise exception 'Delete left orphan recipe'; end if;
-  perform public.delete_prepared_base(v_base); perform public.delete_inventory_item(v_item);
+  perform public.delete_prepared_base(v_base); perform public.set_inventory_item_active(v_item,false);
   if has_table_privilege('anon','public.products','SELECT') or has_table_privilege('authenticated','public.categories','SELECT')
     or has_function_privilege('authenticated','public.save_catalog_product(text,jsonb)','EXECUTE') or has_function_privilege('authenticated','public.create_product_category(text)','EXECUTE') then raise exception 'Private catalog access exposed'; end if;
 end $$;

@@ -56,8 +56,8 @@ export function preparedBaseUnits(base: PreparedBase): string[] {
   if (base.baseUom === "porsi") return ["porsi"];
   return BASE_UNITS.filter((unit) => { try { return standardConversion(unit, base.baseUom as Item["baseUom"]) !== null; } catch { return false; } });
 }
-export function productIngredientUnits(row: Pick<ProductIngredient, "kind" | "ingredientId">, items: Item[], bases: PreparedBase[]): string[] {
-  if (row.kind === "item") { const item = items.find((item) => item.id === row.ingredientId); return item ? ingredientUnits(item) : []; }
+export function productIngredientUnits(row: Pick<ProductIngredient, "kind" | "ingredientId"> & {uom?: string}, items: Item[], bases: PreparedBase[]): string[] {
+  if (row.kind === "item") { const item = items.find((item) => item.id === row.ingredientId); return item ? ingredientUnits(item,row.uom) : []; }
   const base = bases.find((base) => base.id === row.ingredientId); return base ? preparedBaseUnits(base) : [];
 }
 export function productCost(input: Pick<ProductInput, "ingredients" | "salesPrice"> & Partial<Pick<ProductInput, "yieldQuantity">>, items: Item[], bases: PreparedBase[]) {

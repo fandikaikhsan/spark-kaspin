@@ -135,15 +135,17 @@ export function inspectSchedule(data: ScheduleWeek, draft: PlanShift[], selected
  * Hard constraints prune patterns; coverage and gender are optimization goals.
  * An infeasible roster returns a partial draft with explicit unmet-rule reports.
  */
-export function generateSchedule(data: ScheduleWeek, draft: PlanShift[], selectedStaff = data.staff, random: () => number = Math.random): GenerationResult {
+export function generateSchedule(data: ScheduleWeek, draft: PlanShift[], selectedStaff = data.staff, random: () => number = Math.random,
+  canAssign: (staffId: string, date: string) => boolean = () => true): GenerationResult {
   const sessions = data.sessions || [], week = data.week_start, zone = data.store.time_zone, dates = dateRange(week, 7), end = addDays(week, 7);
   const staff = selectedStaff.filter(s => s.active), selectedIds = new Set(staff.map(person => person.id)), immutable = immutableRows(data, draft), byId = new Map(data.staff.map(s => [s.id, s]));
   if (!sessions.length || !staff.length) return { shifts: [...draft], ...inspectSchedule(data, draft, staff), added: 0 };
   const cache = new Map<string, PlanShift | null>();
   function candidate(person: Staff, date: string, session: ScheduleSession): PlanShift | null {
+    if (!canAssign(person.id, date)) return null;
     const key = `${person.id}/${date}/${session.code}`; if (cache.has(key)) return cache.get(key)!;
     const row: PlanShift = { id: `draft-${crypto.randomUUID()}`, staff_id: person.id, store_id: data.store.id, full_name: person.full_name, label: "Shift", ...sessionTimes(date, session, zone), session_code: session.code, session_start: session.starts_at, session_end: session.ends_at, role_ids: [], role_names: [], persisted: false, editable: true, locked: false };
-    const valid = allowedOn(schedulePreferences(person.schedule_preferences), date).includes(session.code) && !immutable.some(s => s.staff_id === person.id && overlaps(row, s)) && !leaveFor(row, data.leave || []).some(l => l.status === "approved") && !pairConflict(row, person, immutable, byId, sessions, zone, data.store.id);
+    const valid = allowedOn(preferencesOf(person), date).includes(session.code) && !immutable.some(s => s.staff_id === person.id && overlaps(row, s)) && !leaveFor(row, data.leave || []).some(l => l.status === "approved") && !pairConflict(row, person, immutable, byId, sessions, zone, data.store.id);
     cache.set(key, valid ? row : null); return valid ? row : null;
   }
   function patterns(person: Staff, forced: Map<string, string>): PlanShift[][] {
@@ -155,7 +157,7 @@ export function generateSchedule(data: ScheduleWeek, draft: PlanShift[], selecte
     const monthMorning = monthRows.filter(s => ["S1", "S2"].includes(inferSession(s, sessions, zone) || "")).length;
     for (const date of dates) {
       const override = p.date_overrides.find(d => d.date === date && d.session !== "off");
-      const fixed = days.get(date), force = forced.get(date) || override?.session, available = sessions.map(s => candidate(person, date, s)).filter((s): s is PlanShift => !!s && (!force || s.session_code === force));
+      const fixed = days.get(date), force = forced.get(date) || (canAssign(person.id, date) ? override?.session : undefined), available = sessions.map(s => candidate(person, date, s)).filter((s): s is PlanShift => !!s && (!force || s.session_code === force));
       const choices: (PlanShift | Row | null)[] = fixed ? [fixed] : force ? available : [...available, null];
       const next: Pattern[] = [];
       for (const state of beam) for (const choice of choices) {
@@ -231,9 +233,10 @@ export function generateSchedule(data: ScheduleWeek, draft: PlanShift[], selecte
       for (const pool of ordered) {
         const existing = immutableRows(data, output);
         const own = existing.filter(row => row.staff_id === pool.person.id), initialPersonal = personalCost(pool.person, own);
+        const peerAssignments = existing.filter(row => row.staff_id !== pool.person.id && pairRules(pool.person, byId.get(row.staff_id), row.staff_id).length);
         let chosen: PlanShift[] = [], value = Infinity;
         for (const pattern of pool.patterns) {
-          const compatible = pattern.filter(s => !pairConflict(s, pool.person, existing, byId, sessions, zone, data.store.id));
+          const compatible = peerAssignments.length ? pattern.filter(s => !pairConflict(s, pool.person, peerAssignments, byId, sessions, zone, data.store.id)) : pattern;
           let score = (pattern.length - compatible.length) * 10000;
           for (const row of compatible) {
             const day = dates.indexOf(dateOf(row, zone)), index = sessions.findIndex(s => s.code === row.session_code), target = sessions[index].headcount ?? sessions[index].default_headcount ?? staff.length * 6 / 35;

@@ -1,95 +1,469 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { parseStockForm, type StockForm, type StockFormInput, type StockFormSection, type StockQuestion, type StockReference } from "@/lib/stock-opname/forms";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useId, useRef, useState, type FormEvent, type MouseEventHandler } from "react";
+import { newSubmissionId } from "@/lib/operations/submission-id";
+import {
+  addStockCountUnits, parseStockForm, stockQuestionReferenceId, type StockForm, type StockFormInput,
+  type StockFormSection, type StockQuestion, type StockReference,
+} from "@/lib/stock-opname/forms";
 import type { Store } from "@/lib/stores";
+import { CatalogueToolbar, compareCatalogueRows, useCataloguePagination } from "./catalogue-toolbar";
+import { CatalogueBulkActions, CatalogueCheckbox, useCatalogueBulkActions } from "./catalogue-bulk-actions";
 import { Icon } from "./dashboard-charts";
+import { DetailBreadcrumb, DetailHeading } from "./detail-heading";
+import { ProductIngredientPicker } from "./product-ingredient-picker";
 import { StockOpnamePage } from "./stock-opname-entry";
+import table from "./items.module.css";
 import styles from "./stock-opname-forms.module.css";
 
-async function jsonRequest<T>(url:string,method="GET",body?:unknown):Promise<T>{
-  const response=await fetch(url,{method,cache:"no-store",...(body!==undefined?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
-  if(response.status===401)window.location.assign("/login?next=/stock-opname");
-  const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not save stock opname form");return data as T;
-}
-const questionCount=(form:StockFormInput)=>form.sections.reduce((count,section)=>count+section.fields.length,0);
+const formRoot = "/stock-opname/forms";
+const formApi = "/api" + formRoot;
+const updatedDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Asia/Makassar" });
+const referenceKinds = { item: "Item", product: "Product", base: "Base" } as const;
 
-export function StockOpnameForms({initialForms,initialError}:{initialForms:StockForm[];initialError:string|null}){
-  const router=useRouter();const [forms,setForms]=useState(initialForms),[error,setError]=useState(initialError),[busy,setBusy]=useState(false),[creating,setCreating]=useState(false),[name,setName]=useState("");
-  const dialog=useRef<HTMLDialogElement>(null),creatingRef=useRef(false);
-  useEffect(()=>{if(creating)dialog.current?.showModal();else dialog.current?.close();},[creating]);
-  async function refresh(){setBusy(true);setError(null);try{const data=await jsonRequest<{forms:StockForm[]}>("/api/stock-opname/forms");setForms(data.forms);}catch(error){setError(error instanceof Error?error.message:"Could not load forms");}finally{setBusy(false);}}
-  async function create(event:FormEvent){event.preventDefault();if(creatingRef.current)return;creatingRef.current=true;setBusy(true);setError(null);try{const data=await jsonRequest<{form:StockForm}>("/api/stock-opname/forms","POST",{name});setCreating(false);router.push(`/stock-opname/forms/${data.form.id}`);}catch(error){setError(error instanceof Error?error.message:"Could not create form");}finally{setBusy(false);creatingRef.current=false;}}
-  async function toggle(form:StockForm){setBusy(true);setError(null);try{const data=await jsonRequest<{form:StockForm}>(`/api/stock-opname/forms/${form.id}`,"PATCH",{revision:form.revision,active:!form.active});setForms(previous=>previous.map(f=>f.id===form.id?data.form:f));}catch(error){setError(error instanceof Error?error.message:"Could not update form");}finally{setBusy(false);}}
-  async function remove(form:StockForm){if(!window.confirm(`Delete “${form.name}”? Employees will no longer see this form. Past submissions will be kept.`))return;setBusy(true);setError(null);try{await jsonRequest(`/api/stock-opname/forms/${form.id}`,"DELETE",{revision:form.revision});setForms(previous=>previous.filter(f=>f.id!==form.id));}catch(error){setError(error instanceof Error?error.message:"Could not delete form");}finally{setBusy(false);}}
-  return <div className={styles.root}><header className={styles.pageHeader}><div><div className={styles.eyebrow}>INVENTORY</div><h1>Stock opname</h1></div><div className={styles.buttons}><button className={styles.iconButton} type="button" onClick={()=>void refresh()} disabled={busy} aria-label="Refresh forms"><Icon name="refresh"/></button><button className={styles.primary} type="button" disabled={busy} onClick={()=>{setName("");setCreating(true);}}><Icon name="plus"/> Create form</button></div></header>
-    {error&&<p className={styles.error} role="alert">{error}</p>}
-    <section className={styles.card} aria-label="Stock opname forms"><div className={styles.cardHeader}><h2>Forms</h2><span className={styles.muted}>Shared across stores</span></div><div className={styles.listHead} aria-hidden="true"><span>Form name</span><span>Status</span><span>Actions</span></div>{forms.map(form=><div className={styles.formRow} key={form.id}><div><strong>{form.name}</strong><small>{form.sections.length} {form.sections.length===1?"section":"sections"} · {questionCount(form)} questions</small></div><button type="button" className={styles.toggle} role="switch" aria-checked={form.active} aria-label={`${form.name}: active`} disabled={busy} onClick={()=>void toggle(form)}><span className={styles.toggleTrack}/><span>{form.active?"Active":"Inactive"}</span></button><div className={styles.rowActions}><Link className={styles.secondary} href={`/stock-opname/forms/${form.id}`}>Edit</Link><button className={styles.dangerText} type="button" disabled={busy} onClick={()=>void remove(form)}>Delete</button></div></div>)}{!forms.length&&!error&&<p className={styles.empty}>No forms yet. Create your first stock opname form.</p>}</section>
-    <p className={styles.hint}>Only active forms appear on the employee stock opname page. Multiple forms can be active.</p>
-    <dialog ref={dialog} className={styles.dialog} onCancel={()=>{if(!busy)setCreating(false);}}><form onSubmit={event=>void create(event)}><h2>Create form</h2><p className={styles.muted}>New forms start inactive. Add sections and questions in the editor.</p><label className={styles.field}>Form name *<input autoFocus required maxLength={100} value={name} onChange={event=>setName(event.target.value)} placeholder="e.g. Beef Shortplate" disabled={busy}/></label>{error&&<p className={styles.error} role="alert">{error}</p>}<div className={styles.dialogActions}><button className={styles.secondary} type="button" disabled={busy} onClick={()=>setCreating(false)}>Cancel</button><button className={styles.primary} disabled={busy||!name.trim()}>{busy?"Creating…":"Create & edit"}</button></div></form></dialog>
+async function jsonRequest<T>(url: string, method = "GET", body?: unknown): Promise<T> {
+  const response = await fetch(url, {
+    method, cache: "no-store",
+    ...(body !== undefined ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
+  });
+  if (response.status === 401) window.location.assign("/login?next=" + encodeURIComponent(window.location.pathname + window.location.search));
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || "Could not update the stock opname form.");
+  return data as T;
+}
+
+function useStockOpnameHref() {
+  const store = useSearchParams().get("store");
+  return (path: string) => store ? path + "?" + new URLSearchParams({ store }) : path;
+}
+
+function questionCount(form: StockFormInput) {
+  return form.sections.reduce((count, section) => count + section.fields.length, 0);
+}
+
+export function StockOpnameForms({ initialForms, initialError }: { initialForms: StockForm[]; initialError: string | null }) {
+  const router = useRouter();
+  const href = useStockOpnameHref();
+  const [forms, setForms] = useState(initialForms);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [sort, setSort] = useState("name-asc");
+  const [error, setError] = useState(initialError);
+  const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const working = useRef(false);
+  const rows = forms
+    .filter(form => (status === "all" || form.active === (status === "active")) && form.name.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => compareCatalogueRows(a, b, sort));
+  const queryKey = JSON.stringify([search, status, sort]);
+  const { pageRows, pagination } = useCataloguePagination(rows, queryKey);
+  const bulk = useCatalogueBulkActions({
+    rows, pageRows, queryKey, endpoint: formApi, allowArchive: false,
+    onStart: () => setError(null),
+    onApplied: ids => setForms(previous => previous.filter(form => !ids.has(form.id))),
+    refresh: async () => setForms((await jsonRequest<{ forms: StockForm[] }>(formApi)).forms),
+    responseError: async response => (await response.json().catch(() => null))?.error || "Could not delete the form.",
+    deleteOptions: row => ({
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({revision: forms.find(form => form.id === row.id)?.revision}),
+    }),
+  });
+
+  useEffect(() => {
+    if (creating) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [creating]);
+
+  async function run(action: () => Promise<void>) {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    setError(null);
+    try { await action(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not update forms."); }
+    finally { working.current = false; setBusy(false); }
+  }
+
+  function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void run(async () => {
+      const { form } = await jsonRequest<{ form: StockForm }>(formApi, "POST", { name });
+      setForms(previous => [...previous, form]);
+      setCreating(false);
+      router.push(href(formRoot + "/" + form.id));
+    });
+  }
+
+  function toggle(form: StockForm) {
+    void run(async () => {
+      const { form: updated } = await jsonRequest<{ form: StockForm }>(formApi + "/" + form.id, "PATCH", {
+        revision: form.revision, active: !form.active,
+      });
+      setForms(previous => previous.map(row => row.id === updated.id ? updated : row));
+    });
+  }
+
+  const parent = { label: "Stock Opname", destination: { href: href("/stock-opname") } };
+  const formsParent = { label: "Forms", destination: { onBack: () => setCreating(false) } };
+  return <main className={table.shell}>
+    <CatalogueToolbar section="Inventory" title="Stock Opname Forms" label="Search forms"
+      breadcrumb={<DetailBreadcrumb section="Inventory" parents={[parent]} back={parent} />}
+      search={search} onSearch={setSearch} sort={sort} onSort={setSort} pagination={pagination}
+      filtered={status !== "all"} onClearFilters={() => setStatus("all")}
+      filters={<label>Status<select value={status} onChange={event => setStatus(event.target.value)}>
+        <option value="all">All forms</option><option value="active">Active</option><option value="inactive">Inactive</option>
+      </select></label>}
+      actions={<>
+        <button className={table.secondary} type="button" disabled={busy || bulk.busy} aria-label="Refresh forms" title="Refresh forms"
+          onClick={() => void run(async () => setForms((await jsonRequest<{ forms: StockForm[] }>(formApi)).forms))}><Icon name="refresh" /></button>
+        <button className={table.primary} type="button" disabled={busy || bulk.busy} onClick={() => { setError(null); setName(""); setCreating(true); }}>
+          <Icon name="plus" /> Create Form
+        </button>
+      </>} />
+    {error && !creating && <p className="error" role="alert">{error}</p>}
+    <CatalogueBulkActions selection={bulk} disabled={busy || bulk.busy} deleteDescription="Past Stock Opname submissions will be kept." />
+    <section className={table.listWrap} aria-label="Stock Opname forms" aria-busy={busy || bulk.busy}>
+      <table className={table.table + " " + styles.formList}>
+        <thead><tr><th scope="col"><CatalogueCheckbox {...bulk.pageCheckbox} label="Select all forms on this page" disabled={busy || bulk.busy || bulk.pageCheckbox.disabled}>Form name</CatalogueCheckbox></th><th scope="col">Status</th><th scope="col">Last updated</th></tr></thead>
+        <tbody>
+          {pageRows.map(form => <tr key={form.id} data-selected={bulk.rowCheckbox(form).checked}>
+            <td><CatalogueCheckbox {...bulk.rowCheckbox(form)} disabled={busy || bulk.busy}><Link className={table.itemName} href={href(formRoot + "/" + form.id)}>{form.name}</Link>
+              <small className={table.id}>{form.sections.length} {form.sections.length === 1 ? "section" : "sections"} · {questionCount(form)} items</small>
+            </CatalogueCheckbox></td>
+            <td><button type="button" className={styles.toggle} role="switch" aria-checked={form.active}
+              aria-label={form.name + ": active"} disabled={busy || bulk.busy} onClick={() => toggle(form)}>
+              <span className={styles.toggleTrack} aria-hidden="true" />{form.active ? "Active" : "Inactive"}
+            </button></td>
+            <td><time dateTime={form.updatedAt}>{updatedDate.format(new Date(form.updatedAt))}</time></td>
+          </tr>)}
+          {!pageRows.length && <tr><td colSpan={3} className={table.empty}>
+            {busy ? "Loading forms…" : error ? "Forms unavailable." : forms.length ? "No matching forms." : "No forms yet."}
+          </td></tr>}
+        </tbody>
+      </table>
+    </section>
+    <dialog ref={dialog} className={styles.dialog} aria-labelledby="stock-form-create-heading" onCancel={event => { event.preventDefault(); if (!busy) setCreating(false); }}>
+      <form onSubmit={create}>
+        <DetailBreadcrumb section="Inventory" parents={[{ label: parent.label }, formsParent]} back={formsParent} disabled={busy} />
+        <h2 id="stock-form-create-heading">Create Form</h2>
+        <label className={table.field}><span>Form name</span><input autoFocus required maxLength={100} value={name}
+          onChange={event => setName(event.target.value)} placeholder="e.g. Beef Shortplate" disabled={busy} /></label>
+        {error && creating && <p className="error" role="alert">{error}</p>}
+        <div className={table.buttons}>
+          <button className={table.secondary} type="button" disabled={busy} onClick={() => setCreating(false)}>Cancel</button>
+          <button className={table.primary} disabled={busy || !name.trim()}>{busy ? "Creating…" : "Create & edit"}</button>
+        </div>
+      </form>
+    </dialog>
+  </main>;
+}
+
+function refKey(reference: StockReference) {
+  return reference.kind + ":" + reference.id;
+}
+
+function linkedReference(field: StockQuestion, references: StockReference[]) {
+  return references.find(ref => stockQuestionReferenceId(field, ref.kind) === ref.id);
+}
+
+function withReference(field: StockQuestion, reference?: StockReference): StockQuestion {
+  return {
+    ...field,
+    name: reference && !field.name.trim() ? reference.name : field.name,
+    uom: field.type === "quantity" && reference ? reference.unit : field.uom,
+    itemId: reference?.kind === "item" ? reference.id : null,
+    baseId: reference?.kind === "base" ? reference.id : null,
+    productId: reference?.kind === "product" ? reference.id : undefined,
+    unitMode: field.type === "quantity" && reference && reference.kind !== "base" ? "choice" : undefined,
+  };
+}
+
+function swap<T>(rows: T[], index: number, offset: number): T[] {
+  const target = index + offset;
+  if (target < 0 || index < 0 || target >= rows.length) return rows;
+  const next = [...rows];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}
+
+function formValue({ name, active, sections }: StockForm) {
+  return JSON.stringify({ name, active, sections });
+}
+
+type RowProps = {
+  field: StockQuestion;
+  savedField?: StockQuestion;
+  references: StockReference[];
+  inputId: string;
+  expanded: boolean;
+  index: number;
+  total: number;
+  onToggle: () => void;
+  onChange: (field: StockQuestion) => void;
+  onMove: (offset: number) => void;
+  onDrop: (sourceId: string, targetId: string) => void;
+  onRemove: () => void;
+};
+
+function FormQuestionRow({ field, savedField, references, inputId, expanded, index, total, onToggle, onChange, onMove, onDrop, onRemove }: RowProps) {
+  const linked = linkedReference(field, references);
+  const [dropTarget, setDropTarget] = useState(false);
+  const canChooseUnit = field.type === "quantity" && linked && linked.kind !== "base";
+  const options = references.filter(ref => (ref.kind !== "product" || field.type === "quantity") &&
+    ((ref.kind !== "base" && ref.isActive !== false) || Boolean(savedField && stockQuestionReferenceId(savedField, ref.kind) === ref.id)))
+    .map(ref => ({id: refKey(ref), name: ref.name, typeLabel: referenceKinds[ref.kind], code: ref.id, unit: ref.unit}));
+  const label = field.name || "count " + (index + 1);
+
+  function selectReference(id: string) {
+    const reference = references.find(ref => refKey(ref) === id);
+    const next = withReference(field, reference);
+    onChange(reference && field.name === linked?.name ? { ...next, name: reference.name } : next);
+  }
+
+  function changeType(type: StockQuestion["type"]) {
+    const next = { ...field, type, uom: type === "quantity" ? field.uom || linked?.unit || "" : null, unitMode: undefined };
+    onChange(type === "boolean" && field.productId ? withReference(next) : next);
+  }
+
+  return <div className={styles.questionRow} data-stock-count={field.id} data-drop-target={dropTarget}
+    onDragOver={event => {
+      if (!event.dataTransfer.types.includes("application/x-stock-count")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      setDropTarget(true);
+    }}
+    onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(false); }}
+    onDrop={event => {
+      event.preventDefault();
+      setDropTarget(false);
+      const source = event.dataTransfer.getData("application/x-stock-count");
+      if (source) onDrop(source, field.id);
+    }}>
+    <div className={styles.questionLine}>
+      <div className={styles.questionOrder}>
+        <button type="button" className={styles.dragHandle} draggable aria-label={"Reorder " + label}
+          title="Drag to reorder or use the up and down arrow keys"
+          onDragStart={event => {
+            event.dataTransfer.setData("application/x-stock-count", field.id);
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setDragImage(event.currentTarget.closest("[data-stock-count]") ?? event.currentTarget, 15, 15);
+          }}
+          onKeyDown={event => {
+            if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+              event.preventDefault();
+              onMove(event.key === "ArrowUp" ? -1 : 1);
+            }
+          }}
+          onPointerDown={event => { if (event.pointerType !== "mouse") event.currentTarget.setPointerCapture(event.pointerId); }}
+          onPointerUp={event => {
+            if (event.pointerType === "mouse") return;
+            const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-stock-count]");
+            if (target?.dataset.stockCount) onDrop(field.id, target.dataset.stockCount);
+          }}>
+          <svg viewBox="0 0 16 20" aria-hidden="true"><path d="M5 4h0m6 0h0M5 10h0m6 0h0M5 16h0m6 0h0" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
+        </button>
+        <span aria-hidden="true">{index + 1}</span>
+      </div>
+      <div className={styles.questionPicker}>
+        <ProductIngredientPicker inputId={inputId} label={"Catalogue reference for " + label}
+          placeholder="Select item or product" options={options} value={linked ? refKey(linked) : ""}
+          onChange={selectReference} required={false} keepSelectionWhileSearching />
+      </div>
+      <input className={styles.displayName} aria-label={"Display name " + (index + 1)} required maxLength={200}
+        value={field.name} placeholder="Display name" onChange={event => onChange({ ...field, name: event.target.value })} />
+      <div className={styles.rowActions}>
+        <button className={styles.iconButton} type="button" aria-label={"Options for " + label} title="Count options"
+          aria-expanded={expanded} aria-controls={inputId + "-options"} onClick={onToggle}>⋯</button>
+        <button type="button" className={table.removeButton} aria-label={"Remove " + label} title="Remove count" onClick={onRemove}>×</button>
+      </div>
+      <div className={styles.questionDetails}>
+        <input className={styles.inlineNote} aria-label={"Notes for " + label} maxLength={300} value={field.note}
+          placeholder="Notes or additional info (optional)" onChange={event => onChange({ ...field, note: event.target.value })} />
+        {canChooseUnit ? <label className={table.checkbox}>
+          <input type="checkbox" checked={field.unitMode === "main" || (!field.unitMode && field.uom === linked.unit)}
+            onChange={event => onChange({ ...field, uom: linked.unit, unitMode: event.target.checked ? "main" : "choice" })} />
+          Lock to Main Unit ({linked.unit})
+        </label> : field.type === "quantity" && <input className={styles.manualUnit} aria-label={"Counting unit for " + label}
+          value={field.uom || ""} maxLength={40} required placeholder="Counting unit"
+          onChange={event => onChange({ ...field, uom: event.target.value })} />}
+        {canChooseUnit && !field.unitMode && field.uom !== linked.unit && <small>Fixed unit: {field.uom}</small>}
+        {expanded && <div className={styles.rowOptions} id={inputId + "-options"}>
+          <label>Answer type<select aria-label={"Answer type for " + label} value={field.type}
+            onChange={event => changeType(event.target.value as StockQuestion["type"])}>
+            <option value="quantity">Quantity</option><option value="boolean">Ya / Tidak</option>
+          </select></label>
+          <label className={table.checkbox}><input type="checkbox" checked={field.required}
+            onChange={event => onChange({ ...field, required: event.target.checked })} /> Required answer</label>
+          {linked && <button type="button" className={table.secondary} onClick={() => selectReference("")}>Clear reference</button>}
+          <div className={styles.rowActions}>
+            <button className={styles.iconButton} type="button" aria-label={"Move " + label + " up"} disabled={index === 0} onClick={() => onMove(-1)}>↑</button>
+            <button className={styles.iconButton} type="button" aria-label={"Move " + label + " down"} disabled={index === total - 1} onClick={() => onMove(1)}>↓</button>
+          </div>
+        </div>}
+      </div>
+    </div>
   </div>;
 }
 
-const formValue=(form:StockForm)=>JSON.stringify({name:form.name,active:form.active,sections:form.sections});
-const refLabel=(reference:StockReference)=>`${reference.kind==="item"?"Item":"Base"} · ${reference.name} (${reference.id})`;
-type QuestionEditor={sectionId:string;field:StockQuestion;reference:string;original:string};
-export function StockOpnameFormEditor({initialForm,references,stores}:{initialForm:StockForm;references:StockReference[];stores:Store[]}){
-  const [form,setForm]=useState(initialForm),[saved,setSaved]=useState(formValue(initialForm)),[sectionId,setSectionId]=useState(initialForm.sections[0].id);
-  const [editing,setEditing]=useState<QuestionEditor|null>(null),[preview,setPreview]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null),[notice,setNotice]=useState("");
-  const saving=useRef(false);const section=form.sections.find(s=>s.id===sectionId)||form.sections[0];
-  const dirty=formValue(form)!==saved;
-  const editingDirty=Boolean(editing&&JSON.stringify({field:editing.field,reference:editing.reference})!==editing.original);
-  useEffect(()=>{if(!dirty&&!editingDirty)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[dirty,editingDirty]);
-  function changeSection(id:string,update:(s:StockFormSection)=>StockFormSection){setForm(previous=>({...previous,sections:previous.sections.map(s=>s.id===id?update(s):s)}));setNotice("");}
-  function closeQuestion(){if(editingDirty&&!window.confirm("Discard unapplied item changes?"))return false;setEditing(null);return true;}
-  function selectSection(id:string){if(closeQuestion())setSectionId(id);}
-  function moveSection(offset:number){const sections=[...form.sections],index=sections.indexOf(section);[sections[index],sections[index+offset]]=[sections[index+offset],sections[index]];setForm({...form,sections});}
-  function addSection(){if(!closeQuestion())return;const id=crypto.randomUUID();setForm({...form,sections:[...form.sections,{id,name:"New section",note:"",fields:[]}]});setSectionId(id);}
-  function removeSection(){if(form.sections.length===1)return;if(!window.confirm(`Remove “${section.name}” and its questions from future forms? Past submissions will be kept.`))return;const sections=form.sections.filter(s=>s.id!==section.id);setForm({...form,sections});setSectionId(sections[0].id);setEditing(null);}
-  function editQuestion(field?:StockQuestion){
-    if(!closeQuestion())return;
-    const next=field?{...field}:{id:crypto.randomUUID(),name:"",type:"quantity" as const,uom:"",note:"",required:true,itemId:null,baseId:null};
-    const ref=references.find(r=>(r.kind==="item"?next.itemId:next.baseId)===r.id),reference=ref?refLabel(ref):"";
-    setEditing({sectionId:section.id,field:next,reference,original:JSON.stringify({field:next,reference})});setError(null);
+export function StockOpnameFormEditor({ initialForm, references, stores }: { initialForm: StockForm; references: StockReference[]; stores: Store[] }) {
+  const href = useStockOpnameHref();
+  const editorId = useId();
+  const [form, setForm] = useState(initialForm);
+  const [savedForm, setSavedForm] = useState(initialForm);
+  const [preview, setPreview] = useState<StockForm | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const formElement = useRef<HTMLFormElement>(null);
+  const saving = useRef(false);
+  const dirty = formValue(form) !== formValue(savedForm);
+  const items = questionCount(form);
+  const savedFields = new Map(savedForm.sections.flatMap(section => section.fields.map(field => [field.id, field] as const)));
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  useEffect(() => {
+    if (focusId) document.getElementById(focusId)?.focus();
+  }, [focusId]);
+
+  function changeForm(update: (form: StockForm) => StockForm) {
+    setForm(update);
+    setNotice("");
   }
-  function updateQuestion(update:Partial<StockQuestion>){setEditing(previous=>previous?{...previous,field:{...previous.field,...update}}:null);}
-  function applyQuestion(event:FormEvent){
-    event.preventDefault();if(!editing)return;
-    try{
-      const reference=references.find(r=>refLabel(r)===editing.reference);
-      if(editing.reference.trim()&&!reference)throw new Error("Choose an existing Item/Base from the suggestions, or clear the reference.");
-      const field={...editing.field,itemId:reference?.kind==="item"?reference.id:null,baseId:reference?.kind==="base"?reference.id:null};
-      const candidate={...form,sections:form.sections.map(s=>s.id===editing.sectionId?{...s,fields:s.fields.some(f=>f.id===field.id)?s.fields.map(f=>f.id===field.id?field:f):[...s.fields,field]}:s)};
-      const validated=parseStockForm({...candidate,active:false});setForm({...form,sections:validated.sections});setEditing(null);setError(null);setNotice("");
-    }catch(error){setError(error instanceof Error?error.message:"Check the item details");}
+
+  function changeSection(id: string, update: (section: StockFormSection) => StockFormSection) {
+    changeForm(previous => ({ ...previous, sections: previous.sections.map(section => section.id === id ? update(section) : section) }));
   }
-  function moveQuestion(id:string,offset:number){changeSection(section.id,s=>{const fields=[...s.fields],index=fields.findIndex(f=>f.id===id);[fields[index],fields[index+offset]]=[fields[index+offset],fields[index]];return{...s,fields};});}
-  function removeQuestion(field:StockQuestion){if(!window.confirm(`Remove “${field.name}” from future forms? Past submissions will be kept.`))return;changeSection(section.id,s=>({...s,fields:s.fields.filter(f=>f.id!==field.id)}));if(editing?.field.id===field.id)setEditing(null);}
-  async function save(){
-    if(saving.current)return;if(editing){setError("Apply or close the item editor before saving the form.");return;}
-    setError(null);setNotice("");
-    try{const input=parseStockForm(form);saving.current=true;setBusy(true);const data=await jsonRequest<{form:StockForm}>(`/api/stock-opname/forms/${form.id}`,"PUT",{...input,revision:form.revision});setForm(data.form);setSaved(formValue(data.form));setNotice("Changes saved. Newly opened employee forms will use these questions.");}
-    catch(error){setError(error instanceof Error?error.message:"Could not save form");}
-    finally{saving.current=false;setBusy(false);}
+
+  function addSection() {
+    const id = newSubmissionId();
+    changeForm(previous => ({ ...previous, sections: [...previous.sections, { id, name: "", note: "", fields: [] }] }));
+    setFocusId(editorId + "-" + id);
   }
-  return <div className={styles.root}>
-    <Link className={styles.back} href="/stock-opname" onClick={event=>{if((dirty||editingDirty)&&!window.confirm("Leave without saving your changes?"))event.preventDefault();}}>← All forms</Link>
-    <header className={styles.pageHeader}><div><div className={styles.eyebrow}>INVENTORY / STOCK OPNAME</div><h1>Form editor</h1></div><div className={styles.buttons}><button type="button" className={styles.secondary} disabled={busy||Boolean(editing)||!questionCount(form)} onClick={()=>setPreview(!preview)}>{preview?"Back to editor":"Employee preview"}</button><button type="button" className={styles.primary} disabled={busy||!dirty} onClick={()=>void save()}>{busy?"Saving…":"Save changes"}</button></div></header>
-    <div className={styles.formContext}><span><i className={`${styles.statusDot} ${form.active?styles.dotActive:""}`}/>{form.active?"Active":"Inactive"} · Shared across stores</span><span>{dirty?"Unsaved changes":"No unsaved changes"}</span></div>
-    {error&&<p className={styles.error} role="alert">{error} <button type="button" className={styles.textButton} onClick={()=>{if(!dirty||window.confirm("Reload and discard unsaved changes?"))window.location.reload();}}>Reload form</button></p>}
-    {notice&&<p className={styles.notice} role="status">{notice}</p>}
-    {preview?<div className={styles.preview}><StockOpnamePage preview stores={stores} initialForms={[form]} initialFormId={form.id} initialError={null}/></div>:<>
-      <label className={`${styles.field} ${styles.formName}`}>Form name *<input maxLength={100} required value={form.name} disabled={busy} onChange={event=>setForm({...form,name:event.target.value})}/></label>
-      <fieldset className={styles.workspace} disabled={busy}>
-        <aside className={styles.sectionList} aria-label="Form sections"><div className={styles.cardHeader}><h2>Sections</h2><span className={styles.muted}>{form.sections.length}</span></div>{form.sections.map((s,index)=><button key={s.id} className={styles.sectionChoice} type="button" aria-pressed={s.id===section.id} onClick={()=>selectSection(s.id)}><span>{String(index+1).padStart(2,"0")}</span><strong>{s.name||"Untitled section"}</strong><small>{s.fields.length}</small></button>)}<button type="button" className={styles.addSection} onClick={addSection} disabled={form.sections.length>=20}><Icon name="plus"/> Add section</button></aside>
-        <div className={styles.editorMain}>
-          <section className={styles.settings} aria-label="Section settings"><div className={styles.cardHeader}><h2>Section settings</h2><div className={styles.buttons}><button type="button" className={styles.iconButton} disabled={form.sections.indexOf(section)===0} onClick={()=>moveSection(-1)} aria-label="Move section up">↑</button><button type="button" className={styles.iconButton} disabled={form.sections.indexOf(section)===form.sections.length-1} onClick={()=>moveSection(1)} aria-label="Move section down">↓</button><button type="button" className={styles.dangerText} disabled={form.sections.length===1} onClick={removeSection}>Remove section</button></div></div><label className={styles.field}>Section name *<input required maxLength={100} value={section.name} onChange={event=>changeSection(section.id,s=>({...s,name:event.target.value}))}/></label><label className={styles.field}>Employee instructions<textarea rows={2} maxLength={1000} value={section.note} onChange={event=>changeSection(section.id,s=>({...s,note:event.target.value}))}/></label></section>
-          <section className={styles.card} aria-label="Items and questions"><div className={styles.cardHeader}><h2>Items / questions <span className={styles.muted}>{section.fields.length}</span></h2><button className={styles.secondary} type="button" onClick={()=>editQuestion()} disabled={questionCount(form)>=200}><Icon name="plus"/> Add item</button></div><div className={styles.questionHead} aria-hidden="true"><span>Employee sees</span><span>Answer</span><span>Required</span><span/></div>{section.fields.map((field,index)=><div className={`${styles.questionRow} ${editing?.field.id===field.id?styles.editingRow:""}`} key={field.id}><div className={styles.questionLabel}><strong>{field.name}</strong><small>{field.itemId?`Item · ${references.find(r=>r.kind==="item"&&r.id===field.itemId)?.name||field.itemId}`:field.baseId?`Base · ${references.find(r=>r.kind==="base"&&r.id===field.baseId)?.name||field.baseId}`:"Operational question"}{field.uom&&` · ${field.uom}`}{field.note&&` · ${field.note}`}</small></div><span className={styles.answerType}>{field.type==="quantity"?"Quantity":"Ya / Tidak"}</span><label className={styles.required}><input type="checkbox" checked={field.required} aria-label={`Required: ${field.name}`} onChange={event=>changeSection(section.id,s=>({...s,fields:s.fields.map(f=>f.id===field.id?{...f,required:event.target.checked}:f)}))}/></label><div className={styles.questionActions}><button type="button" className={styles.miniButton} disabled={index===0} onClick={()=>moveQuestion(field.id,-1)} aria-label={`Move ${field.name} up`}>↑</button><button type="button" className={styles.miniButton} disabled={index===section.fields.length-1} onClick={()=>moveQuestion(field.id,1)} aria-label={`Move ${field.name} down`}>↓</button><button type="button" className={styles.textButton} onClick={()=>editQuestion(field)}>Edit</button><button type="button" className={styles.dangerText} onClick={()=>removeQuestion(field)} aria-label={`Remove ${field.name}`}>×</button></div></div>)}{!section.fields.length&&<p className={styles.empty}>No items yet. Add the first question.</p>}</section>
-          {editing&&<section className={styles.questionEditor} aria-label="Item editor"><div className={styles.cardHeader}><h2>{section.fields.some(f=>f.id===editing.field.id)?"Edit item":"Add item"}</h2><button type="button" className={styles.miniButton} onClick={closeQuestion} aria-label="Close item editor">×</button></div><form onSubmit={applyQuestion}><div className={styles.fieldGrid}><label className={styles.field}>Display name *<input required autoFocus maxLength={200} value={editing.field.name} onChange={event=>updateQuestion({name:event.target.value})}/></label><label className={styles.field}>Answer type<select value={editing.field.type} onChange={event=>updateQuestion({type:event.target.value as StockQuestion["type"],uom:event.target.value==="boolean"?null:""})}><option value="quantity">Quantity (number)</option><option value="boolean">Ya / Tidak</option></select></label><label className={styles.field}>Catalogue reference <span className={styles.muted}>(optional)</span><input list="stock-form-reference-options" aria-autocomplete="list" aria-controls="stock-form-reference-options" value={editing.reference} placeholder="Search an Item or Base" onChange={event=>{const value=event.target.value;const reference=references.find(r=>refLabel(r)===value);setEditing({...editing,reference:value,field:{...editing.field,...(reference&&!editing.field.name?{name:reference.name}:{}),...(reference&&editing.field.type==="quantity"&&!editing.field.uom?{uom:reference.unit}:{})}});}}/><datalist id="stock-form-reference-options">{references.map(ref=><option key={`${ref.kind}:${ref.id}`} value={refLabel(ref)}/>)}</datalist></label>{editing.field.type==="quantity"&&<label className={styles.field}>Counting unit *<input required maxLength={40} value={editing.field.uom||""} onChange={event=>updateQuestion({uom:event.target.value})} placeholder="e.g. Pack, Porsi, g"/></label>}</div><label className={styles.field}>Short note <span className={styles.muted}>(optional)</span><input maxLength={300} value={editing.field.note} onChange={event=>updateQuestion({note:event.target.value})}/></label><div className={styles.itemFooter}><label className={styles.checkbox}><input type="checkbox" checked={editing.field.required} onChange={event=>updateQuestion({required:event.target.checked})}/> Required answer</label><button type="submit" className={styles.primary}>Apply item</button></div></form></section>}
-        </div>
+
+  function addQuestion(sectionId: string) {
+    const id = newSubmissionId();
+    changeSection(sectionId, section => ({ ...section, fields: [...section.fields, {
+      id, name: "", type: "quantity", uom: "", note: "", required: true, itemId: null, baseId: null,
+    }] }));
+    setFocusId(editorId + "-" + id);
+  }
+
+  function removeSection(section: StockFormSection) {
+    if (form.sections.length <= 1 || (section.fields.length && !window.confirm("Remove “" + (section.name || "Untitled section") + "” and its items?"))) return;
+    changeForm(previous => ({ ...previous, sections: previous.sections.filter(row => row.id !== section.id) }));
+  }
+
+  function removeQuestion(sectionId: string, field: StockQuestion) {
+    if (field.name && !window.confirm("Remove “" + field.name + "” from this form?")) return;
+    changeSection(sectionId, section => ({ ...section, fields: section.fields.filter(row => row.id !== field.id) }));
+  }
+
+  function showPreview() {
+    if (!formElement.current?.reportValidity()) return;
+    setError("");
+    try {
+      const clean = parseStockForm({ ...form, active: false });
+      setPreview(addStockCountUnits({ ...form, ...clean, active: form.active }, references));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Check the form before previewing."); }
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving.current || !dirty) return;
+    setError("");
+    setNotice("");
+    try {
+      const input = parseStockForm(form);
+      saving.current = true;
+      setBusy(true);
+      const { form: updated } = await jsonRequest<{ form: StockForm }>(formApi + "/" + form.id, "PUT", { ...input, revision: form.revision });
+      setForm(updated);
+      setSavedForm(updated);
+      setNotice("Changes saved.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save the form."); }
+    finally { saving.current = false; setBusy(false); }
+  }
+
+  const confirmLeave: MouseEventHandler<HTMLAnchorElement> = event => {
+    if (dirty && !window.confirm("Leave without saving your changes?")) event.preventDefault();
+  };
+  const parents = [
+    { label: "Stock Opname", destination: { href: href("/stock-opname"), onClick: confirmLeave } },
+    { label: "Forms", destination: { href: href(formRoot), onClick: confirmLeave } },
+  ];
+  return <div className={table.shell}>
+    {preview ? <div className={styles.preview}>
+      <DetailHeading section="Inventory" parents={parents} back={{ label: "editor", destination: { onBack: () => setPreview(null) } }}
+        className={table.detailTitleCard}><h1>{preview.name}</h1></DetailHeading>
+      <StockOpnamePage preview stores={stores} initialForms={[preview]} initialFormId={preview.id} initialError={null} />
+    </div> : <form className={table.editor + " " + styles.editor} ref={formElement} onSubmit={event => void save(event)}>
+      <fieldset disabled={busy}>
+        <DetailHeading section="Inventory" parents={parents} back={parents[1]} disabled={busy} sticky className={styles.editorHeading}
+          actions={<>
+            <button type="button" role="switch" aria-checked={form.active} aria-label="Form active" className={styles.toggle}
+              onClick={() => changeForm(previous => ({ ...previous, active: !previous.active }))}>
+              <span className={styles.toggleTrack} aria-hidden="true" />{form.active ? "Active" : "Inactive"}
+            </button>
+            <button type="button" className={table.secondary} disabled={!items} onClick={showPreview}>Employee Preview</button>
+            <button className={table.primary} disabled={!dirty}>{busy ? "Saving…" : "Save changes"}</button>
+          </>}>
+          <h1 className="sr-only">Edit Stock Opname form</h1>
+          <input className={table.titleInput} aria-label="Form name" required maxLength={100} value={form.name}
+            onChange={event => changeForm(previous => ({ ...previous, name: event.target.value }))} placeholder="Form name" />
+        </DetailHeading>
+        {dirty && <p className={styles.formState}>Unsaved changes</p>}
+        {error && <p className="error" role="alert">{error}</p>}
+        {notice && <p className="notice" role="status">{notice}</p>}
+        {form.sections.map((section, index) => <section key={section.id} className={table.panel + " " + styles.section}
+          aria-label={section.name || "Untitled section"}>
+          <div className={styles.sectionHeading}>
+            <input id={editorId + "-" + section.id} required maxLength={100} aria-label={"Section name " + (index + 1)} value={section.name} placeholder="Section name"
+              onChange={event => changeSection(section.id, row => ({ ...row, name: event.target.value }))} />
+            <div className={styles.rowActions}>
+              {form.sections.length > 1 && <>
+                <button className={styles.iconButton} type="button" aria-label={"Move section " + (index + 1) + " up"} disabled={!index}
+                  onClick={() => changeForm(previous => ({ ...previous, sections: swap(previous.sections, index, -1) }))}>↑</button>
+                <button className={styles.iconButton} type="button" aria-label={"Move section " + (index + 1) + " down"} disabled={index === form.sections.length - 1}
+                  onClick={() => changeForm(previous => ({ ...previous, sections: swap(previous.sections, index, 1) }))}>↓</button>
+              </>}
+              <button type="button" className={table.removeButton} aria-label={"Remove section " + (index + 1)} title="Remove section"
+                disabled={form.sections.length <= 1} onClick={() => removeSection(section)}>×</button>
+            </div>
+          </div>
+          <textarea className={styles.instructions} rows={1} maxLength={1000} aria-label={"Instructions for section " + (index + 1)} value={section.note}
+            placeholder="Instructions" onChange={event => changeSection(section.id, row => ({ ...row, note: event.target.value }))} />
+          <div className={styles.sectionRows}>
+            {section.fields.map((field, fieldIndex) => <FormQuestionRow key={field.id} field={field} savedField={savedFields.get(field.id)}
+              references={references} inputId={editorId + "-" + field.id} expanded={expanded === field.id}
+              index={fieldIndex} total={section.fields.length} onToggle={() => setExpanded(current => current === field.id ? null : field.id)}
+              onChange={updated => changeSection(section.id, row => ({ ...row, fields: row.fields.map(value => value.id === field.id ? updated : value) }))}
+              onMove={offset => changeSection(section.id, row => ({ ...row, fields: swap(row.fields, fieldIndex, offset) }))}
+              onDrop={(source, target) => changeSection(section.id, row => {
+                const from = row.fields.findIndex(value => value.id === source);
+                const to = row.fields.findIndex(value => value.id === target);
+                if (from < 0 || to < 0 || from === to) return row;
+                const fields = [...row.fields];
+                fields.splice(to, 0, fields.splice(from, 1)[0]);
+                return { ...row, fields };
+              })}
+              onRemove={() => removeQuestion(section.id, field)} />)}
+            <button type="button" className={table.addRow} disabled={items >= 200} onClick={() => addQuestion(section.id)}>+ Add new count</button>
+          </div>
+        </section>)}
+        <button type="button" className={table.addRow + " " + styles.addSection} disabled={form.sections.length >= 20} onClick={addSection}>+ Add new section</button>
       </fieldset>
-    </>}
+    </form>}
   </div>;
 }

@@ -1,12 +1,15 @@
 "use client";
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { DetailBreadcrumb } from "../detail-heading";
 
-export function Modal({ title, description, children, onClose, wide = false, eyebrow, className = "" }: {
-  title: string; description?: string; eyebrow?: string; className?: string; children: ReactNode; onClose: () => void; wide?: boolean;
+export function Modal({ title, description, children, onClose, wide = false, eyebrow, className = "", closeOnDismiss = true, location }: {
+  title: string; description?: string; eyebrow?: string; className?: string; children: ReactNode; onClose: () => void; wide?: boolean; closeOnDismiss?: boolean;
+  location?: { section: string; parent: string };
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
+  const parent = location && { label: location.parent, destination: { onBack: onClose } };
   useEffect(() => {
     const dialog = ref.current;
     const previousFocus = document.activeElement as HTMLElement | null;
@@ -20,15 +23,21 @@ export function Modal({ title, description, children, onClose, wide = false, eye
     };
   }, []);
   return <dialog ref={ref} className={`ops-modal${wide ? " is-wide" : ""} ${className}`} aria-labelledby={titleId}
-    aria-describedby={description ? descriptionId : undefined} onCancel={onClose}
-    onClick={event => { if (event.target === event.currentTarget) {
+    aria-describedby={description ? descriptionId : undefined} onCancel={event => {
+      if (closeOnDismiss) onClose();
+      else event.preventDefault();
+    }}
+    onClick={event => { if (closeOnDismiss && event.target === event.currentTarget) {
       const rect = event.currentTarget.getBoundingClientRect();
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
     } }}>
-    <header className="ops-modal-header"><div>{eyebrow && <span className="ops-eyebrow">{eyebrow}</span>}<h2 id={titleId}>{title}</h2>{description && <p id={descriptionId}>{description}</p>}</div>
-      <button type="button" className="ops-modal-close" aria-label="Tutup modal" onClick={onClose}>
+    <header className="ops-modal-header"><div>
+      {location && parent ? <DetailBreadcrumb section={location.section} parents={[parent]} back={parent} />
+        : eyebrow && <span className="ops-eyebrow">{eyebrow}</span>}
+      <h2 id={titleId}>{title}</h2>{description && <p id={descriptionId}>{description}</p>}</div>
+      {!location && <button type="button" className="ops-modal-close" aria-label="Tutup modal" onClick={onClose}>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
-      </button></header>
+      </button>}</header>
     <div className="ops-modal-body">{children}</div>
   </dialog>;
 }

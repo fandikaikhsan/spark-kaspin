@@ -1,5 +1,6 @@
 import { refreshIntervalSeconds } from "@/lib/env";
 import type { DailyAnalytics, TransactionPage } from "./types";
+import type { TransactionFilters } from "../transactions-model";
 
 export function demoAnalytics(date: string): DailyAnalytics {
   const store = {
@@ -45,16 +46,19 @@ export function demoAnalytics(date: string): DailyAnalytics {
   };
 }
 
-export function demoTransactionPage(date: string): TransactionPage {
-  const analytics = demoAnalytics(date);
+export function demoTransactionPage(filters: TransactionFilters): TransactionPage {
+  const analytics = demoAnalytics(filters.date);
+  const matchesSource = filters.source === "all" || filters.source === "pos";
+  const search = filters.search.toLowerCase();
+  const transactions = matchesSource ? analytics.recentTransactions
+    .filter(row => `${row.transactionCode} ${row.receiptNumber ?? ""}`.toLowerCase().includes(search))
+    .map(row => ({ ...row, source: "pos" as const })) : [];
   return {
-    date,
+    filters: { ...filters, page: 1 },
     store: analytics.store,
     stores: analytics.stores,
-    transactions: [...analytics.recentTransactions].reverse(),
-    page: 1,
-    pageSize: 20,
-    totalCount: analytics.recentTransactions.length,
+    transactions,
+    totalCount: transactions.length,
     totalPages: 1,
   };
 }

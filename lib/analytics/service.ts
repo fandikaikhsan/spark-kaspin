@@ -3,21 +3,22 @@ import { summarizeStore, type Store } from "@/lib/stores";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { getRecentTransactions } from "@/lib/transactions";
 import { summarizeHourlyItems } from "./aggregate";
-import { businessWindow } from "./dashboard";
-import { loadHours } from "./sales-data";
+import { businessWindow, type DayBasis } from "./dashboard";
+import { applyMenuCategories, loadHours } from "./sales-data";
 import type { DailyAnalytics } from "./types";
 
 export async function getDailyAnalytics(
   store: Store,
   date: string,
   stores: Store[] = [store],
+  basis: DayBasis = "operating",
 ): Promise<DailyAnalytics> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Date must use YYYY-MM-DD");
   const supabase = getSupabaseAdmin();
 
-  const window = businessWindow(date, date, store.utcOffset);
+  const window = businessWindow(date, date, store.utcOffset, basis);
   const [hourlyItems, transactionsResult, syncResult, recentTransactions] = await Promise.all([
-    loadHours(store.id, date, date),
+    loadHours(store.id, date, date, basis).then((rows) => applyMenuCategories(store.id, rows)),
     supabase
       .from("pos_transactions")
       .select("transaction_code", { count: "exact", head: true })
@@ -27,12 +28,12 @@ export async function getDailyAnalytics(
       .from("sync_runs")
       .select("completed_at")
       .eq("store_id", store.id)
-      .gte("business_date", date).lte("business_date", window.until.slice(0, 10))
+      .gte("business_date", date).lte("business_date", basis === "calendar" ? date : window.until.slice(0, 10))
       .eq("status", "success")
       .order("completed_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
-    getRecentTransactions(store, date),
+    getRecentTransactions(store, date, 8, basis),
   ]);
 
   if (transactionsResult.error) throw new Error(`Could not count transactions: ${transactionsResult.error.message}`);
@@ -41,7 +42,7 @@ export async function getDailyAnalytics(
   const totals = summarizeHourlyItems(hourlyItems);
 
   return {
-    date,
+    date, basis,
     source: "supabase",
     store: summarizeStore(store),
     stores: stores.map(summarizeStore),

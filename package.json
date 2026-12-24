@@ -16,7 +16,9 @@
     "local:progress": "node scripts/local-supabase.mjs progress",
     "local:clone": "node scripts/local-supabase.mjs clone",
     "local:migrate": "node scripts/local-supabase.mjs migrate",
+    "local:staffing": "node scripts/local-supabase.mjs staffing",
     "local:sync": "node scripts/local-sync.mjs",
+    "local:discounts": "node scripts/local-pos-discounts.mjs",
     "aws:build": "sam build",
     "aws:validate": "sam validate --lint",
     "db:staffing:check": "node scripts/staffing-migrations.mjs --staffing-only",
@@ -31,7 +33,9 @@
     "next": "^15.5.2",
     "pdf-lib": "1.17.1",
     "react": "^19.1.1",
-    "react-dom": "^19.1.1"
+    "react-dom": "^19.1.1",
+    "read-excel-file": "9.3.25",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",

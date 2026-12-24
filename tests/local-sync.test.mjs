@@ -5,6 +5,7 @@ describe("production transaction mirroring", () => {
   it("requires explicit watch mode and bounds its polling interval", () => {
     expect(parseSyncOptions([])).toEqual({ watch: false, interval: 30 });
     expect(parseSyncOptions(["--watch", "--interval", "60"])).toEqual({ watch: true, interval: 60 });
+    expect(parseSyncOptions(["--watch", "--discounts"])).toEqual({ watch: true, interval: 30, discounts: true });
     for (const args of [["--interval"], ["--interval", "0"], ["--interval", "3.5"], ["--interval", "3601"], ["--remote"]]) expect(() => parseSyncOptions(args)).toThrow();
   });
   it("exports all transaction data from a consistent read-only source transaction", () => {
@@ -29,10 +30,10 @@ describe("production transaction mirroring", () => {
     expect(sql).toContain("ON CONFLICT (store_id,transaction_code) DO UPDATE");
     expect(sql).toContain("ON CONFLICT (id) DO NOTHING");
   });
-  it("fully reconciles sales deletions and preserves recipes, credentials, users and existing audit rows", () => {
+  it("fully reconciles live sales deletions while retaining receipts available only through XLSX", () => {
     const sql = applySnapshotSql(true);
-    expect(sql).toContain("DELETE FROM public.pos_transaction_items;");
-    expect(sql).toContain("DELETE FROM public.pos_transactions;");
+    expect(sql).toContain("DELETE FROM public.pos_transactions WHERE receipt_number IS NOT NULL;");
+    expect(sql).toContain("DELETE FROM public.pos_transaction_items i USING mirror_transactions t");
     expect(sql).not.toMatch(/engineering_|integration_credentials|app_users|UPDATE public\.stores/);
     expect(sql).toContain("DELETE FROM public.sync_runs WHERE trigger='local-production-mirror'");
     expect(sql).not.toMatch(/^\s*(BEGIN|COMMIT);/im); // The caller supplies the single enclosing transaction.

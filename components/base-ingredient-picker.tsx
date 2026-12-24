@@ -7,7 +7,7 @@ export function BaseIngredientPicker({ label, value, items, onChange }: { label:
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const selected = items.find((item) => item.id === value);
-  const filtered = items.filter((item) => `${item.name} ${item.id}`.toLowerCase().includes((query || "").toLowerCase())).slice(0, 50);
+  const filtered = items.filter((item) => (item.isActive !== false || item.id === value) && `${item.name} ${item.id}`.toLowerCase().includes((query || "").toLowerCase())).slice(0, 50);
   function choose(item: Item) { onChange(item.id); setQuery(null); setOpen(false); }
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -26,7 +26,7 @@ export function BaseIngredientPicker({ label, value, items, onChange }: { label:
     {open && <ul className="engineering-options" role="listbox" id={`${id}-options`} aria-label={label}>
       {filtered.map((item, index) => <li id={`${id}-option-${index}`} key={item.id} role="option" aria-selected={value === item.id}
         className={active === index ? "is-active" : ""} onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => choose(item)}>
-        <strong>{item.name}</strong><small>{item.id} · {item.baseUom}</small>
+        <strong>{item.name}</strong><small>{item.id} · {item.baseUom}{item.isActive===false?" · Archived":""}</small>
       </li>)}
       {!filtered.length && <li role="presentation">No matching raw materials. Add one in Items first.</li>}
     </ul>}

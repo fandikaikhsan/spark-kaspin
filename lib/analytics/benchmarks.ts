@@ -1,12 +1,36 @@
-import { BUSINESS_HOURS, dateRange, hourlyRevenue } from "./dashboard";
+import { hoursForBasis, dateRange, hourlyRevenue, type DayBasis } from "./dashboard";
 import type { DashboardMode, DashboardReport, DatedHourlyItemSale } from "./types";
 
-export function salesBenchmarks(rows: DatedHourlyItemSale[], mode: DashboardMode, start: string, end: string, previousStart: string, previousEnd: string): DashboardReport["benchmarks"] {
+export function peakCompletedDay(rows: DatedHourlyItemSale[], currentDate: string) {
+  const byDay = new Map<string, number>();
+  for (const { date, revenue } of rows) {
+    if (date < currentDate) byDay.set(date, (byDay.get(date) ?? 0) + revenue);
+  }
+  let peak: { date: string; revenue: number } | null = null;
+  for (const [date, revenue] of byDay) {
+    if (revenue > 0 && (!peak || revenue > peak.revenue || revenue === peak.revenue && date < peak.date)) {
+      peak = { date, revenue };
+    }
+  }
+  return peak;
+}
+
+export function salesRating(revenue: number, peak: number) {
+  if (!(peak > 0) || !Number.isFinite(revenue)) return null;
+  const ratio = revenue / peak;
+  if (ratio >= 0.8) return "excellent";
+  if (ratio >= 0.7) return "good";
+  if (ratio >= 0.6) return "average";
+  if (ratio > 0.45) return "poor";
+  return "dangerous";
+}
+
+export function salesBenchmarks(rows: DatedHourlyItemSale[], mode: DashboardMode, start: string, end: string, previousStart: string, previousEnd: string, basis: DayBasis = "operating"): DashboardReport["benchmarks"] {
   const previous = rows.filter((row) => row.date >= previousStart && row.date <= previousEnd);
   // Aggregate products first. A peak is a whole hour/day's sales, not one product's maximum.
   const buckets = new Map<string, { date: string; slot: number; revenue: number }>();
   for (const row of rows) {
-    const slot = mode === "monthly" ? Number(row.date.slice(8)) - 1 : BUSINESS_HOURS.indexOf(row.hour);
+    const slot = mode === "monthly" ? Number(row.date.slice(8)) - 1 : hoursForBasis(basis).indexOf(row.hour);
     const key = `${row.date}/${slot}`;
     const bucket = buckets.get(key);
     if (bucket) bucket.revenue += row.revenue;
@@ -24,7 +48,7 @@ export function salesBenchmarks(rows: DatedHourlyItemSale[], mode: DashboardMode
   }
   if (mode !== "monthly") {
     const revenue = hourlyRevenue(previous);
-    const average = previous.length ? BUSINESS_HOURS.map((hour) => revenue[hour] / 7) : [];
+    const average = previous.length ? hoursForBasis(basis).map((hour) => revenue[hour] / 7) : [];
     return { average, averageLabel: "Previous 7 days avg.", peak, peakDates };
   }
   const dates = dateRange(start, end);

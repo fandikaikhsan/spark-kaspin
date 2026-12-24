@@ -1,0 +1,33 @@
+.panel {
+  background: var(--app-paper);
+  border: 1px solid var(--app-line);
+  border-radius: 12px;
+  display: grid;
+  gap: 18px;
+  max-width: 760px;
+  padding: clamp(16px, 3vw, 24px);
+}
+
+.files, .summary {
+  border: 0;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.files label { display: grid; gap: 8px; font-weight: 600; min-width: 0; }
+.files input { font: inherit; width: 100%; }
+.note, .summary dt { color: var(--app-muted, #67635a); font-size: .875rem; }
+.panel p { margin: 0; }
+.panel h2 { margin: 0 0 5px; font-size: 1rem; }
+.summary { margin: 14px 0; }
+.summary dd { font-weight: 650; margin: 4px 0 0; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+.actions .note { margin-right: auto; }
+.actions button { padding: 8px 12px; border-radius: 7px; }
+.actions .save { border: 0; min-height: 36px; background: #ab3b20; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.actions .save:disabled { opacity: .65; cursor: default; }
+:global(dialog) .actions { position: sticky; bottom: 0; z-index: 1; padding: 8px 0; background: var(--surface, #fffdf8); }

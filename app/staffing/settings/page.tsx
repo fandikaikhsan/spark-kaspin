@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ section?: string; staff?: string; store?: string }> }) {
   const [data, query] = await Promise.all([staffingDashboard(), searchParams]);
   if (!data.canConfigure) {
-    if (query.section !== "schedule") redirect("/staffing/settings?section=schedule");
+    if (query.section !== "schedule") redirect("/staffing/settings?" + new URLSearchParams({ section: "schedule", ...(query.store && { store: query.store }) }));
     return <StaffingSettings data={data} initialStores={[]} initialUsers={[]} section="schedule" storeId={query.store} bot={{ username: null, configured: false }} />;
   }
   const [stores, users] = await Promise.all([listStoreAdminSummaries(), listUsers()]);

@@ -1,28 +1,77 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { StaffingHeader } from "./navigation";
-import { Modal, ArrowIcon } from "./modal";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState, useTransition } from "react";
+import { CatalogueToolbar, useCataloguePagination } from "@/components/catalogue-toolbar";
+import { Icon } from "@/components/dashboard-charts";
+import table from "@/components/items.module.css";
+import { Modal } from "./modal";
 import { OperationForm } from "./operation-form";
 import { rupiah, type RosterStaff } from "@/lib/staffing/operations-model";
 import type { StaffingStore } from "@/lib/staffing/model";
+import styles from "./roster.module.css";
 
-export function StaffRoster({ staff, stores, canConfigure }: { staff: RosterStaff[]; stores: StaffingStore[]; canConfigure: boolean }) {
+const sortOptions = [["name-asc", "Name: A–Z"], ["name-desc", "Name: Z–A"], ["store-asc", "Store: A–Z"]] as const;
+const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
+export function StaffRoster({ staff, stores }: { staff: RosterStaff[]; stores: StaffingStore[] }) {
+  const router = useRouter();
+  const dashboardStore = useSearchParams().get("store");
   const [query, setQuery] = useState("");
   const [store, setStore] = useState("");
   const [status, setStatus] = useState("all");
+  const [sort, setSort] = useState("name-asc");
   const [creating, setCreating] = useState(false);
-  const rows = staff.filter(s => (!store || s.home_store_id === store) && (status === "all" || (status === "active" ? s.active : !s.active)) && `${s.full_name} ${s.code}`.toLowerCase().includes(query.toLowerCase()));
+  const [refreshing, startRefresh] = useTransition();
+  const search = query.trim().toLowerCase();
+  const rows = staff.filter(person => (!store || person.home_store_id === store)
+    && (status === "all" || person.active === (status === "active"))
+    && `${person.full_name} ${person.code}`.toLowerCase().includes(search)).sort((a, b) => {
+    const byName = collator.compare(a.full_name, b.full_name) || collator.compare(a.code, b.code);
+    if (sort === "store-asc") return collator.compare(a.store_name, b.store_name) || byName;
+    return sort === "name-desc" ? -byName : byName;
+  });
+  const { pageRows, pagination } = useCataloguePagination(rows, JSON.stringify([search, store, status, sort]));
   const eligibleStores = stores.filter(s => s.active && s.region_id);
-  return <main className="ops-shell">
-    <StaffingHeader title="Staff Management" subtitle="Data tim, jadwal, hak staff, dan riwayat penghasilan." current="staff" canConfigure={canConfigure} />
-    <div className="ops-filterbar"><label>Cari staff<input placeholder="Nama atau kode staff" value={query} onChange={e => setQuery(e.target.value)} /></label>
-      <label>Store<select value={store} onChange={e => setStore(e.target.value)}><option value="">Semua store akses</option>{stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-      <label>Status<select value={status} onChange={e => setStatus(e.target.value)}><option value="all">Semua staff</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label><strong>{rows.length} staff</strong><button className="ops-button" type="button" onClick={() => setCreating(true)} disabled={!eligibleStores.length}>+ Create staff</button></div>
-    <section className="ops-panel"><div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Staff</th><th>Gender</th><th>Store</th><th>Saldo izin</th><th>Kasbon tersedia</th><th>Payroll terakhir</th><th>Status</th><th><span className="ops-sr-only">Detail</span></th></tr></thead>
-      <tbody>{rows.map(s => <tr key={s.id}><td><Link href={`/staffing/staff/${s.id}`}><strong>{s.full_name}</strong></Link><small>{s.code} · {s.telegram_linked ? "Telegram tertaut" : "Belum tertaut"}</small></td><td>{s.gender === "pria" ? "Pria" : s.gender === "wanita" ? "Wanita" : "—"}</td><td>{s.store_name}</td><td>{s.money.leave_balance === null ? "Belum dicatat" : `${s.money.leave_balance} hari`}</td><td>{rupiah(s.money.available)}<small>Utang {rupiah(s.money.outstanding)}</small></td><td>{s.last_payroll === null ? "Belum ada payroll" : rupiah(s.last_payroll)}</td><td><span className={`ops-badge ${s.active ? "is-confirmed" : "is-cancelled"}`}>{s.active ? "Aktif" : "Nonaktif"}</span></td><td><Link className="ops-inline-link" href={`/staffing/staff/${s.id}`}>Detail <ArrowIcon /></Link></td></tr>)}</tbody>
-    </table></div>{!rows.length && <p className="ops-empty">Tidak ada staff pada filter ini.</p>}</section>
-    {creating && <Modal title="Create staff" description="Lengkapi profil dan saldo awal. Kode staff dibuat otomatis." onClose={() => setCreating(false)}>
+  return <main className={table.shell}>
+    <CatalogueToolbar section="Staffing" title="Staff Management" label="Search staff" search={query} onSearch={setQuery}
+      pagination={pagination} sort={sort} onSort={setSort} sortOptions={sortOptions}
+      filtered={Boolean(store) || status !== "all"} onClearFilters={() => { setStore(""); setStatus("all"); }}
+      filters={<>
+        <label>Store<select value={store} onChange={event => setStore(event.target.value)}>
+          <option value="">All stores</option>{stores.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+        </select></label>
+        <label>Status<select value={status} onChange={event => setStatus(event.target.value)}>
+          <option value="all">All staff</option><option value="active">Active</option><option value="inactive">Inactive</option>
+        </select></label>
+      </>}
+      actions={<>
+        <button className={table.secondary} type="button" aria-label="Refresh staff" title="Refresh staff" disabled={refreshing}
+          onClick={() => startRefresh(() => router.refresh())}><Icon name="refresh" /></button>
+        <button className={table.primary} type="button" onClick={() => setCreating(true)} disabled={!eligibleStores.length}><Icon name="plus" /> Create staff</button>
+      </>} />
+    <section className={table.listWrap} aria-label="Staff roster" aria-busy={refreshing}>
+      <table className={`${table.table} ${styles.rosterTable}`}>
+        <thead><tr>{["Name / ID", "Gender", "Store", "Saldo izin", "Kasbon tersedia", "Payroll terakhir", "Status"].map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
+        <tbody>{pageRows.map(person => {
+          const href = `/staffing/staff/${person.id}${dashboardStore ? "?" + new URLSearchParams({ store: dashboardStore }) : ""}`;
+          return <tr key={person.id} onClick={event => {
+            if (event.target instanceof Element && !event.target.closest("a")) router.push(href);
+          }}>
+            <td><Link className={`${table.itemName} ${styles.name}`} href={href}>{person.full_name}</Link>
+              <small className={table.id}>{person.code} · {person.telegram_linked ? "Telegram tertaut" : "Belum tertaut"}</small></td>
+            <td>{person.gender === "pria" ? "Pria" : person.gender === "wanita" ? "Wanita" : "—"}</td>
+            <td>{person.store_name}</td>
+            <td>{person.money.leave_balance === null ? "Belum dicatat" : `${person.money.leave_balance} hari`}</td>
+            <td>{rupiah(person.money.available)}<small className={table.id}>Utang {rupiah(person.money.outstanding)}</small></td>
+            <td>{person.last_payroll === null ? "Belum ada payroll" : rupiah(person.last_payroll)}</td>
+            <td><span className={`ops-badge ${person.active ? "is-confirmed" : "is-cancelled"}`}>{person.active ? "Aktif" : "Nonaktif"}</span></td>
+          </tr>;
+        })}
+        {!pageRows.length && <tr><td className={table.empty} colSpan={7}>No staff found.</td></tr>}</tbody>
+      </table>
+    </section>
+    {creating && <Modal className="ops-shell" title="Create staff" location={{ section: "Staffing", parent: "Staff Management" }} description="Lengkapi profil dan saldo awal. Kode staff dibuat otomatis." onClose={() => setCreating(false)}>
       <OperationForm action="create_staff" label="Buat staff" onSaved={() => setCreating(false)}>
         <label>Nama lengkap<input name="full_name" required maxLength={120} autoComplete="off" placeholder="Nama lengkap staff" autoFocus /></label>
         <label>Gender<select name="gender" required defaultValue=""><option value="" disabled>Pilih gender</option><option value="pria">Pria</option><option value="wanita">Wanita</option></select></label>

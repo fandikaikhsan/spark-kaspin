@@ -4,14 +4,15 @@ import { demoTransactionPage } from "@/lib/analytics/demo";
 import { hasSupabaseConfig } from "@/lib/env";
 import { listStores } from "@/lib/stores";
 import { getTransactionsPage } from "@/lib/transactions";
+import { transactionFilters } from "@/lib/transactions-model";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const parameters = request.nextUrl.searchParams;
   if (!hasSupabaseConfig()) {
-    const date = parameters.get("date") || businessClock("Asia/Jakarta").date;
-    return Response.json(demoTransactionPage(date), { headers: { "Cache-Control": "no-store" } });
+    const filters = transactionFilters(parameters, basis => businessClock("Asia/Jakarta", new Date(), basis).date);
+    return Response.json(demoTransactionPage(filters), { headers: { "Cache-Control": "no-store" } });
   }
 
   try {
@@ -22,9 +23,8 @@ export async function GET(request: NextRequest) {
       : stores[0];
     if (!store) return Response.json({ error: "No matching active store was found" }, { status: 404 });
 
-    const date = parameters.get("date") || businessClock(store.timeZone).date;
     const page = Number(parameters.get("page") || "1");
-    const pageSize = Number(parameters.get("pageSize") || "20");
+    const pageSize = Number(parameters.get("pageSize") || "50");
     if (!Number.isInteger(page) || page < 1) {
       return Response.json({ error: "page must be a positive integer" }, { status: 400 });
     }
@@ -32,7 +32,8 @@ export async function GET(request: NextRequest) {
       return Response.json({ error: "pageSize must be between 1 and 50" }, { status: 400 });
     }
 
-    const result = await getTransactionsPage(store, date, stores, page, pageSize);
+    const filters = transactionFilters(parameters, basis => businessClock(store.timeZone, new Date(), basis).date);
+    const result = await getTransactionsPage(store, stores, filters);
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return Response.json(

@@ -3,12 +3,15 @@ import type { PosTransaction } from "./types";
 export type TransactionRow = {
   store_id: string;
   transaction_code: string;
-  receipt_number: number;
+  receipt_number: number | null;
   business_date: string;
   business_hour: number;
   occurred_at: string;
   subtotal: number;
   grand_total: number;
+  discount_amount: number | null;
+  discount_name: string | null;
+  tax_amount: number | null;
   payment_type: string;
   customer_name?: string | null;
   table_number?: string | null;
@@ -54,6 +57,9 @@ export function normalizeTransactions(
       occurred_at: `${businessDate}T${hour}:${minute}:${second}${utcOffset}`,
       subtotal: Number(transaction.sub_total || 0),
       grand_total: Number(transaction.grand_total || 0),
+      discount_amount: transaction.diskon == null ? null : Number(transaction.diskon),
+      discount_name: transaction.nama_diskon?.trim() || null,
+      tax_amount: transaction.pajak == null ? null : Number(transaction.pajak),
       payment_type: transaction.tipe_pembayaran || "unknown",
       ...(typeof customerName === "string" || customerName === null
         ? { customer_name: customerName?.trim() || null }

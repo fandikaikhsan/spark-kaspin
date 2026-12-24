@@ -17,7 +17,7 @@ function displayTime(value: string, zone: string, seconds = false) {
 }
 
 type Evidence = { attempt_id: string; kind: string; latitude: number; longitude: number; effective_at: string };
-export function AttendanceControls({ session }: { session: ReviewedSession }) {
+export function AttendanceControls({ session, onChanged }: { session: ReviewedSession; onChanged?: () => void }) {
   const router = useRouter();
   const initialIn = localTime(session.corrected_in_at || session.check_in_at, session.time_zone, true);
   const initialOut = (session.corrected_out_at || session.check_out_at) ? localTime((session.corrected_out_at || session.check_out_at)!, session.time_zone, true) : "";
@@ -61,8 +61,9 @@ export function AttendanceControls({ session }: { session: ReviewedSession }) {
     key.current ??= crypto.randomUUID(); setBusy(true); setError("");
     try {
       const response = await fetch("/api/staffing/operations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "review_attendance", data: { session_id: session.id, version: session.review_version, client_id: key.current, state: decision, note: note.trim(), correct_times: timesChanged, acknowledge_time_anomalies: acknowledgeTimeAnomalies, check_in_local: entered, check_out_local: exited } }) });
-      const value = await response.json(); if (!response.ok) { if (response.status === 409) router.refresh(); throw new Error(value.error || "Review belum dapat disimpan."); }
-      setSaved(true); router.refresh();
+      const value = await response.json(); if (!response.ok) { if (response.status === 409) onChanged ? onChanged() : router.refresh(); throw new Error(value.error || "Review belum dapat disimpan."); }
+      setSaved(true);
+      if (onChanged) onChanged(); else router.refresh();
     } catch (err) { setError(err instanceof Error ? err.message : "Review belum dapat disimpan."); }
     finally { setBusy(false); setConfirming(false); }
   }

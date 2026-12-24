@@ -1,0 +1,5 @@
+.nameCell { display:grid; grid-template-columns:18px minmax(0,1fr); align-items:center; gap:12px; }
+.nameCell input { width:15px; height:15px; margin:0; accent-color:var(--green); cursor:pointer; }
+.nameCell input:disabled { cursor:default; }
+.bar { display:flex; align-items:center; flex-wrap:wrap; gap:7px; margin-bottom:9px; font-size:.79rem; }
+.bar > span { font-weight:650; margin-inline-end:4px; }

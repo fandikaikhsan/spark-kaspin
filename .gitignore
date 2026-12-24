@@ -10,11 +10,11 @@ samconfig.toml
 .DS_Store
 aws/lambda/*.zip
 worker.js.zip
+supabase/backups/
+*.tsbuildinfo
+
 
 .vercel/
 
 # Local production catalog snapshot
 staffing-preflight.json
-
-supabase/backups/
-*.tsbuildinfo

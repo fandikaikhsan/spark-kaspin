@@ -6,6 +6,7 @@ import { pipeline } from "node:stream/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isLocalDockerEndpoint, migrationBody, productionEnvironment, snapshotCounter } from "./local-supabase-utils.mjs";
+import { migrationPlan } from "./staffing-migrations.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 process.chdir(root);
@@ -15,7 +16,7 @@ const container = `supabase_db_${project}`;
 const network = `${project}-loopback`;
 const backups = path.join(root, "supabase", "backups");
 const cli = path.join(root, "node_modules", "supabase", "dist", "supabase.js");
-const migrations = ["20261013_menu_engineering.sql", "20261022_items.sql", "20261022_item_details.sql", "20261022_bases.sql", "20261022_products.sql", "20261022_stock_opname.sql", "20261022_receiving.sql", "20261024_product_yields_receiving_units.sql", "20261024_cogs_quantity_engine.sql", "20261024_employee_forms.sql", "20261104_stock_opname_forms.sql", "20261209090000_pos_telegram_settings.sql"]
+const migrations = ["20261013_menu_engineering.sql", "20261022_items.sql", "20261022_item_details.sql", "20261022_bases.sql", "20261022_products.sql", "20261022_stock_opname.sql", "20261022_receiving.sql", "20261024_product_yields_receiving_units.sql", "20261024_cogs_quantity_engine.sql", "20261024_employee_forms.sql", "20261104_stock_opname_forms.sql", "20261209090000_pos_telegram_settings.sql", "20261216120000_pos_transaction_customer_and_table.sql", "20261202_pos_discounts.sql", "20261203_item_units.sql", "20261203_item_purchasing.sql", "20261204_recipe_products.sql", "20261204_menu.sql", "20261205_product_recipe_costing.sql", "20261207_item_reference_cost.sql", "20261207_menu_channel_pricing.sql", "20261208_menu_store_pricing_history.sql", "20261209_product_recipe_history.sql", "20261210_catalogue_categories.sql", "20261211_item_specific_unit_conversions.sql", "20261212_menu_item_links.sql", "20261216_receiving_details.sql", "20261216_receiving_references.sql", "20261216_receiving_notes.sql", "20261216_receiving_tax.sql", "20261216_inventory_operations.sql", "20261216_inventory_manager_forms.sql", "20261217_inventory_adjustments.sql", "20261218_stock_opname_product_counts.sql", "20261218_stock_opname_sessions.sql", "20261218_kasirpintar_spreadsheet_import.sql", "20261218_catalogue_category_editor.sql", "20261218_stock_opname_count_units.sql", "20261223100000_inventory_sale_posting.sql", "20261224100000_dashboard_grabfood.sql", "20261224110000_dashboard_platform_payouts.sql", "20261224120000_kasirpintar_import_branches.sql", "20261224140000_dashboard_transaction_ledger.sql", "20261224150000_inventory_pos_receipt_metadata.sql"]
   .map((file) => path.join(root, "supabase", "migrations", file));
 const dockerCandidates = [
   process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Programs", "DockerDesktop", "resources", "bin", "docker.exe"),
@@ -202,6 +203,30 @@ async function migrate() {
   await execDatabase(["psql", "--no-psqlrc", "--quiet", "--single-transaction", "--set", "ON_ERROR_STOP=1", "--file", "/tmp/spark-local-migration.sql"], { label: "Apply local menu engineering migration" });
   console.log("Catalog and recipe migrations applied to the local database.");
 }
+async function migrateStaffing() {
+  await assertLocalDatabase();
+  const directory = path.join(root, "supabase", "migrations");
+  const plan = migrationPlan(directory, undefined, true);
+  if (!plan.ok) throw new Error(plan.errors.join("\n"));
+  const files = [...plan.migrations.map(({ file }) => file), "20261209090000_pos_telegram_settings.sql"];
+  const sources = await Promise.all(files.map((file) => readFile(path.join(directory, file), "utf8")));
+  const sql = `
+    select pg_advisory_xact_lock(hashtext('spark-local-staffing-first-install'));
+    do $$
+    begin
+      if exists (select 1 from pg_class where relnamespace='public'::regnamespace and left(relname, 9)='staffing_')
+         or exists (select 1 from pg_proc where pronamespace='public'::regnamespace and left(proname, 9)='staffing_')
+      then raise exception 'Staffing objects already exist. This command is for a first installation.'; end if;
+    end $$;
+    ${sources.map(migrationBody).join("\n\n")}
+    notify pgrst, 'reload schema';
+  `;
+  await execDatabase(["psql", "-X", "-q", "--single-transaction", "--set", "ON_ERROR_STOP=1", "--file", "-"], {
+    input: sql,
+    label: "Install Staffing on the local database",
+  });
+  console.log("Staffing and its settings are installed on the local database.");
+}
 async function main() {
   switch (process.argv[2]) {
     case "check": {
@@ -213,6 +238,7 @@ async function main() {
     case "source": await checkSource(); break;
     case "clone": await clone(); break;
     case "migrate": await migrate(); break;
+    case "staffing": await migrateStaffing(); break;
     case "stop": await requireLocalDocker(); await supabase(["stop"]); console.log("Local Supabase stopped; database volumes retained."); break;
     case "status": {
       await assertLocalDatabase(); const status = await localStatus();
@@ -225,7 +251,7 @@ async function main() {
       console.log(images.stdout.trim() || "Images are still downloading.");
       console.log(containers.stdout.trim() || "No project containers have started yet."); break;
     }
-    default: throw new Error("Usage: node scripts/local-supabase.mjs check|source|start|clone|migrate|stop|status|progress");
+    default: throw new Error("Usage: node scripts/local-supabase.mjs check|source|start|clone|migrate|staffing|stop|status|progress");
   }
 }
 export { assertLocalDatabase, backups, docker, execDatabase, redact, root, run };

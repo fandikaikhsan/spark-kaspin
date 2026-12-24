@@ -1,0 +1,42 @@
+.list { min-width: 660px; }
+.list thead th:first-child { width: 23%; }
+.list thead th:nth-child(2) { width: 17%; }
+.list thead th:nth-child(3) { width: 23%; }
+.list thead th:nth-child(4) { width: 19%; }
+.entryList thead th:nth-child(2) { width: 24%; }
+.entryList thead th:nth-child(3) { width: 20%; }
+.list tbody tr { cursor: pointer; }
+.list tbody tr:hover { background: var(--paper); }
+.list td:first-child button { text-align: left; overflow-wrap: anywhere; }
+.operationLabel { display: inline-flex; align-items: center; gap: .6em; }
+.list .operationLabel { max-width: 100%; }
+.list .operationCode { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.typeDot { width: .65em; height: .65em; flex: 0 0 .65em; border-radius: 50%; }
+.typeDot[data-kind="sale"] { background: #22834f; }
+.typeDot[data-kind="stock_opname"] { background: #c69216; }
+.typeDot[data-kind="receiving"] { background: #3479bf; }
+.typeDot[data-kind="adjustment"] { background: #cc4438; }
+.reference { font-variant-numeric: tabular-nums; }
+.status { display: inline-block; border-radius: 6px; padding: 4px 7px; background: var(--paper); font-size: .73rem; white-space: nowrap; }
+.status:is([data-status="recorded"], [data-status="count"], [data-status="posted"]) { background: #e5eee6; }
+.status:is([data-status="preview"], [data-status="pending"]) { background: #f3ebdc; }
+.detailHeading { padding-bottom:12px; border-bottom:1px solid var(--line); }
+.detailReference { color: var(--muted); font-size: .68em; font-weight: 500; }
+.metadata { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px 16px; margin: 0; }
+.metadata dt { color: var(--muted); font-size: .73rem; }
+.metadata dd { margin: 3px 0 0; font-size: .86rem; overflow-wrap: anywhere; }
+.detailSection { margin-top: 18px; }
+.detailSection h2 { margin: 0 0 8px; font-size: .95rem; }
+.lines { min-width: 310px; }
+.lines thead th:first-child { width: 60%; }
+.lines thead th:nth-child(n+2) { width: 20%; }
+.note, .issues { margin: 14px 0 0; font-size: .84rem; }
+.note { color: var(--muted); }
+.receiptDetails { margin-top: 14px; font-size: .84rem; }
+.receiptDetails:empty { display: none; }
+.receiptDetails p { margin: 3px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.receiptDetails a { margin: 4px 6px 0 0; text-decoration: none; }
+.reversal { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .85rem; }
+.reversal summary { width: fit-content; cursor: pointer; font-weight: 650; }
+.reversal form { max-width: 420px; }
+.reversal form button { margin-top: 8px; }

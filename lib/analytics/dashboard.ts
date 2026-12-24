@@ -42,22 +42,30 @@ export function localClock(timeZone: string, now = new Date()) {
 
 // POS ingestion retains calendar dates. Reporting alone uses a 06:00 boundary.
 export const BUSINESS_HOURS = Array.from({ length: 24 }, (_, index) => (index + 6) % 24);
-export const businessHourIndex = (hour: number) => (hour + 18) % 24;
-export const reportingDate = (calendarDate: string, hour: number) => hour < 6 ? addDays(calendarDate, -1) : calendarDate;
-export function businessClock(timeZone: string, now = new Date()) {
+export type DayBasis = "calendar" | "operating";
+export const hoursForBasis = (basis: DayBasis = "operating") => basis === "calendar" ? CALENDAR_HOURS : BUSINESS_HOURS;
+const CALENDAR_HOURS = Array.from({ length: 24 }, (_, index) => index);
+export const businessHourIndex = (hour: number, basis: DayBasis = "operating") => basis === "calendar" ? hour : (hour + 18) % 24;
+export const reportingDate = (calendarDate: string, hour: number, basis: DayBasis = "operating") => basis === "operating" && hour < 6 ? addDays(calendarDate, -1) : calendarDate;
+export function businessClock(timeZone: string, now = new Date(), basis: DayBasis = "operating") {
   const clock = localClock(timeZone, now);
-  return { ...clock, date: reportingDate(clock.date, clock.hour), hourIndex: businessHourIndex(clock.hour) };
+  return { ...clock, date: reportingDate(clock.date, clock.hour, basis), hourIndex: businessHourIndex(clock.hour, basis) };
 }
-export function businessWindow(start: string, end: string, utcOffset: string) {
-  return { from: `${start}T06:00:00${utcOffset}`, until: `${addDays(end, 1)}T06:00:00${utcOffset}` };
+export function businessWindow(start: string, end: string, utcOffset: string, basis: DayBasis = "operating") {
+  const time = basis === "calendar" ? "00:00:00" : "06:00:00";
+  return { from: `${start}T${time}${utcOffset}`, until: `${addDays(end, 1)}T${time}${utcOffset}` };
 }
-export function businessSeconds(time: string) {
+export function businessSeconds(time: string, basis: DayBasis = "operating") {
   const [hour, minute, second] = time.split(":").map(Number);
-  return businessHourIndex(hour) * 3600 + minute * 60 + second;
+  return businessHourIndex(hour, basis) * 3600 + minute * 60 + second;
 }
-export function withinBusinessTime(occurredAt: string, date: string, offset: string, time: string) {
-  const elapsed = Date.parse(occurredAt) - Date.parse(businessWindow(date, date, offset).from);
-  return elapsed >= 0 && elapsed <= businessSeconds(time) * 1000;
+export function withinBusinessTime(occurredAt: string, date: string, offset: string, time: string, basis: DayBasis = "operating") {
+  const elapsed = Date.parse(occurredAt) - Date.parse(businessWindow(date, date, offset, basis).from);
+  return elapsed >= 0 && elapsed <= businessSeconds(time, basis) * 1000;
+}
+
+export function dashboardDayBasis(mode: DashboardMode, value?: string | null): DayBasis {
+  return mode === "live" || (mode === "daily" && value === "operating") ? "operating" : "calendar";
 }
 
 export function reportingPeriod(mode: DashboardMode, date: string, today: string) {

@@ -3,7 +3,7 @@ import type { PreparedBase } from "@/lib/bases/model";
 import type { Product } from "@/lib/products/model";
 
 // Only operational quantities cross this boundary. Prices are deliberately absent.
-export type CogsItem = Pick<Item, "id" | "name" | "baseUom" | "purchaseUnitName" | "purchaseConversion">;
+export type CogsItem = Pick<Item, "id" | "name" | "baseUom" | "purchaseUnitName" | "purchaseConversion" | "units">;
 export type CogsBase = Pick<PreparedBase, "id" | "name" | "baseUom" | "yieldQuantity" | "ingredients">;
 export type CogsProduct = Pick<Product, "id" | "name" | "type" | "baseUom" | "yieldQuantity" | "ingredients">;
 export type PosMapping = { itemCode: string; productId: string; outputQuantity: number; outputUom: Product["baseUom"] };

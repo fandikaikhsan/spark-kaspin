@@ -5,9 +5,10 @@ export const WEEK_MINUTES = 7 * DAY_MINUTES;
 export const SNAP_MINUTES = 30;
 export type ScheduledShift = Shift & { full_name: string; locked: boolean; editable: boolean };
 export type BusyShift = Pick<Shift, "id" | "staff_id" | "starts_at" | "ends_at">;
-export type ScheduleRole = { id: string; name: string };
+export type ScheduleRole = { id: string; name: string; abbreviation?: string | null };
 export type ScheduleSession = { code: string; starts_at: string; ends_at: string; headcount?: number | null; default_headcount?: number; color?: string | null; male_headcount?: number };
-export type ScheduleSettings = { roles: ScheduleRole[]; sessions: ScheduleSession[]; settings_version: string };
+export type ScheduleSettings = { roles: ScheduleRole[]; sessions: ScheduleSession[]; settings_version: string; role_abbreviations?: Record<string, string> };
+export const roleAbbreviationPattern = /^[A-Z0-9][A-Z0-9-]{0,7}$/;
 export type ScheduleWeek = Partial<ScheduleSettings> & {
   store: StaffingStore;
   week_start: string;
@@ -197,8 +198,12 @@ export function shiftSessionColor(shift: Pick<Shift, "starts_at" | "ends_at" | "
 export function schedulingRoster(staff: Staff[], storeId: string, includeRegion: boolean): Staff[] {
   return staff.filter(person => person.active && (includeRegion || person.home_store_id === storeId));
 }
-export function shiftCaption(shift: Pick<Shift, "label" | "session_code" | "role_names">): string {
-  return [shift.session_code, ...(shift.role_names || []), shift.label !== "Shift" && shift.label !== shift.session_code ? shift.label : ""].filter(Boolean).join(" · ") || shift.label;
+export function scheduleRoleLabels(roleIds: string[] = [], names: string[] = [], abbreviations: Record<string, string> = {}) {
+  return roleIds.length ? roleIds.map((id, index) => abbreviations[id] || names[index]).filter(Boolean) : names;
+}
+
+export function shiftCaption(shift: Pick<Shift, "label" | "session_code" | "role_ids" | "role_names">, abbreviations?: Record<string, string>): string {
+  return [shift.session_code, ...scheduleRoleLabels(shift.role_ids, shift.role_names, abbreviations), shift.label !== "Shift" && shift.label !== shift.session_code ? shift.label : ""].filter(Boolean).join(" · ") || shift.label;
 }
 export function sessionTimes(day: string, session: ScheduleSession, zone: string) {
   return { starts_at: storeInstant(`${day}T${session.starts_at}`, zone), ends_at: storeInstant(`${addDays(day, session.ends_at <= session.starts_at ? 1 : 0)}T${session.ends_at}`, zone) };

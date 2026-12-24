@@ -1,0 +1,170 @@
+.page {
+  --approval: var(--brand-green, #174f3c);
+  --surface-muted: var(--app-surface-muted);
+  min-width: 0;
+}
+
+.heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 28%) minmax(max-content, 1fr);
+  align-items: end;
+  gap: 10px;
+}
+
+.page select, .dateButton, .dateStep, .search {
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.page select { padding: 0 10px; }
+.branch { width: 165px; max-width: 100%; text-overflow: ellipsis; }
+
+.tabs, .filters, .search, .shift, .actions, .selection, .pagination { display: flex; align-items: center; }
+.tabs { gap: 5px; margin-bottom: 6px; }
+.tabs button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  background: transparent;
+  white-space: nowrap;
+}
+.tabs button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--brand-orange); font-weight: 650; }
+.tabs button span {
+  border-radius: 20px;
+  background: #efe0d5;
+  color: #753c24;
+  padding: 1px 7px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.search { gap: 8px; padding: 0 10px; }
+.search svg, .dateButton svg, .approveButton svg, .pagination svg { width: 16px; height: 16px; flex: none; }
+.search svg { color: var(--muted); }
+.search input { width: 100%; min-width: 0; padding: 6px 0; background: transparent; border: 0; color: var(--ink); }
+.page .search:focus-within { outline: 2px solid #788b98; outline-offset: 2px; }
+.page .search input:focus-visible { outline: none; }
+
+.filters { justify-content: flex-end; gap: 8px; }
+.dateControl { position: relative; }
+.daily { display: flex; }
+.daily .dateButton { border-radius: 0; }
+.dateStep { display: grid; place-items: center; width: 32px; padding: 0; }
+.dateStep:first-child { border-radius: 8px 0 0 8px; border-right: 0; }
+.dateStep:last-of-type { border-radius: 0 8px 8px 0; border-left: 0; }
+.dateStep svg { width: 16px; height: 16px; }
+.dateButton { display: flex; align-items: center; gap: 8px; padding: 0 10px; max-width: 290px; }
+.dateButton span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dateButton svg:last-child { margin-left: auto; width: 14px; }
+.datePopover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  min-width: 235px;
+  display: grid;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 20px #28201916;
+}
+.datePopover > button {
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  color: var(--ink);
+}
+.datePopover > button:hover, .datePopover > button[aria-pressed="true"] { background: var(--surface-muted); }
+.customRange { display: grid; gap: 8px; padding: 9px; border-top: 1px solid var(--line); }
+.customRange label { display: grid; gap: 2px; color: var(--muted); font-size: 12px; }
+.customRange input, .customRange button { padding: 5px 8px; min-height: 33px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--surface); }
+.customRange button { justify-self: end; }
+
+.card { border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
+.tableWrap { overflow: auto; border-radius: 10px 10px 0 0; }
+.table { width: 100%; min-width: 825px; border-collapse: collapse; text-align: left; font-size: 14px; font-variant-numeric: tabular-nums; }
+.table th, .table td { padding: 8px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table thead th { color: var(--muted); background: var(--surface-muted); font-size: 13px; font-weight: 650; white-space: nowrap; }
+.table .checkboxCell { width: 51px; padding-right: 8px; text-align: center; }
+.checkboxCell input { width: 16px; height: 16px; margin: 0; vertical-align: middle; accent-color: var(--approval); }
+.checkboxCell input:disabled { opacity: .55; }
+.table .dateRow th { background: color-mix(in srgb, var(--surface-muted) 58%, var(--surface)); padding: 6px 14px; font-size: 12px; font-weight: 650; }
+.selectedRow { background: color-mix(in srgb, var(--approval) 7%, var(--surface)); }
+.staff { min-width: 165px; }
+.staff strong { display: block; font-weight: 650; }
+.staff small, .muted, .shift small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.staff small { display: block; }
+.shift { gap: 8px; white-space: nowrap; }
+.shiftBadge {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--shift-color) 22%, var(--surface));
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 12px;
+}
+.statuses { display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; }
+.statuses span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.statuses i { width: 7px; height: 7px; border-radius: 50%; background: #797d80; }
+.statuses .green { background: #328254; }
+.statuses .amber { background: #b37a19; }
+.statuses .red { background: #ba4438; }
+.table .actionsHeading { text-align: right; padding-right: 21px; }
+.actions { justify-content: flex-end; gap: 7px; white-space: nowrap; }
+.page .reviewButton, .page .approveButton, .pagination button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+.page .approveButton { gap: 6px; border-color: var(--approval); background: var(--approval); color: white; font-weight: 600; }
+.actions .approveButton { width: 34px; padding: 0; }
+.page button:disabled { opacity: .45; cursor: default; }
+.page .approveButton:disabled { opacity: .32; }
+.page .reviewButton:not(:disabled):hover, .pagination button:not(:disabled):hover { background: var(--surface-muted); }
+.approved { color: var(--approval); }
+.rejected { color: #9b3c31; }
+.actions .approved, .actions .rejected { font-size: 12px; }
+.table .empty { padding: 34px 14px; text-align: center; color: var(--muted); }
+.error { padding: 9px 12px; border-radius: 7px; color: #912e24; background: #fae9e5; }
+.error button { padding: 0; border: 0; background: transparent; color: inherit; text-decoration: underline; }
+
+.footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 57px; padding: 9px 14px; font-size: 13px; }
+.selection { flex-wrap: wrap; gap: 8px 12px; }
+.pagination { gap: 10px; white-space: nowrap; }
+.pagination > div { display: flex; }
+.pagination button { width: 32px; padding: 0; }
+.pagination button:first-child { border-radius: 6px 0 0 6px; }
+.pagination button:last-child { margin-left: -1px; border-radius: 0 6px 6px 0; }
+
+@media (max-width: 1000px) {
+  .heading { grid-template-columns: minmax(0, 1fr) auto; }
+  .headingTitle { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .heading { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .filters { justify-content: flex-start; flex-wrap: wrap; }
+  .datePopover { right: auto; left: 0; }
+}
+@media (max-width: 570px) {
+  .footer { align-items: flex-start; flex-wrap: wrap; }
+  .pagination { margin-left: auto; }
+}

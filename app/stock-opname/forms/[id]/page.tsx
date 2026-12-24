@@ -8,9 +8,9 @@ import { parseStockUuid } from "@/lib/stock-opname/model";
 import { listStores } from "@/lib/stores";
 export const dynamic="force-dynamic";
 export default async function StockFormEditor({params}:{params:Promise<{id:string}>}){
-  try{await requireItemManager();}catch(error){if(error instanceof ItemError&&error.status===401)redirect("/login?next=/stock-opname");return <main className="shell"><h1>Manager access required</h1><Link href="/">Back to dashboard</Link></main>;}
+  try{await requireItemManager();}catch(error){if(error instanceof ItemError&&error.status===401)redirect("/login?next=/stock-opname/forms");return <main className="shell"><h1>Manager access required</h1><Link href="/">Back to dashboard</Link></main>;}
   const {id}=await params;
   try{parseStockUuid(id,"Form");}catch{notFound();}
   try{const [form,references,stores]=await Promise.all([getStockForm(id),stockFormReferences(),listStores(true)]);return <StockOpnameFormEditor initialForm={form} references={references} stores={stores}/>;}
-  catch(error){if(error instanceof ItemError&&error.status===404)notFound();return <main className="shell"><h1>Could not load form</h1><p className="error" role="alert">{error instanceof Error?error.message:"Please reload"}</p><Link href="/stock-opname">All forms</Link></main>;}
+  catch(error){if(error instanceof ItemError&&error.status===404)notFound();return <main className="shell"><h1>Could not load form</h1><p className="error" role="alert">{error instanceof Error?error.message:"Please reload"}</p><Link href="/stock-opname/forms">All forms</Link></main>;}
 }

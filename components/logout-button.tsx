@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { navigationAllowed } from "@/lib/navigation";
+import { canLeaveCatalogueEditor } from "./catalogue-checkpoint";
 
-export function LogoutButton({ onBeforeLogout }: { onBeforeLogout?: () => boolean } = {}) {
+export function LogoutButton({ className = "text-button", children, ariaLabel }: { className?: string; children?: ReactNode; ariaLabel?: string } = {}) {
   const [loading, setLoading] = useState(false);
 
   async function logout() {
-    if (onBeforeLogout && !onBeforeLogout()) return;
+    if (!canLeaveCatalogueEditor() || !navigationAllowed()) return;
     setLoading(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
@@ -16,8 +18,8 @@ export function LogoutButton({ onBeforeLogout }: { onBeforeLogout?: () => boolea
   }
 
   return (
-    <button className="text-button" type="button" onClick={logout} disabled={loading}>
-      {loading ? "Signing out…" : "Sign out"}
+    <button className={className} type="button" onClick={logout} disabled={loading} aria-label={loading ? "Signing out" : ariaLabel}>
+      {children || (loading ? "Signing out…" : "Sign out")}
     </button>
   );
 }

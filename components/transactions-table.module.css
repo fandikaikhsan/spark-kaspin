@@ -1,0 +1,16 @@
+.ledger { min-width: 890px; }
+.ledger th:nth-child(1) { width: 17%; }
+.ledger th:nth-child(2) { width: 14%; }
+.ledger th:nth-child(3) { width: 10%; }
+.ledger th:nth-child(5) { width: 10%; }
+.ledger th:nth-child(6), .ledger th:nth-child(7) { width: 11%; }
+.ledger td { vertical-align: top; overflow-wrap: anywhere; }
+.ledger :global(.discount-badge) { display: block; }
+.ledger .amount { text-align: right; font-variant-numeric: tabular-nums; }
+.items { display: grid; gap: 3px; padding: 0; margin: 0; list-style: none; }
+.items li { display: flex; align-items: baseline; gap: 6px; }
+.items li span:last-child { color: var(--muted); flex-shrink: 0; }
+.source { display: inline-block; padding: 2px 7px; border-radius: 5px; background: var(--paper); white-space: nowrap; }
+.source[data-source="grabfood"] { background: #e1eee6; color: #265f45; }
+.source[data-source="gofood"] { background: #f5e6e8; color: #8d2430; }
+.muted { color: var(--muted); }

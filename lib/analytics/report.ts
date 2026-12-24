@@ -1,14 +1,15 @@
 import { unstable_cache } from "next/cache";
 import { type Store } from "@/lib/stores";
 import { demoAnalytics } from "./demo";
-import { businessClock, businessHourIndex, withinBusinessTime, dateRange, reportingPeriod } from "./dashboard";
-import { salesBenchmarks } from "./benchmarks";
-import { loadHours, loadOrders, loadLines, type ReportOrder as Order, type ReportLine as Line } from "./sales-data";
+import { businessClock, businessHourIndex, withinBusinessTime, dateRange, reportingPeriod, type DayBasis } from "./dashboard";
+import { peakCompletedDay, salesBenchmarks } from "./benchmarks";
+import { applyMenuCategories, loadHours, loadOrders, loadLines, type ReportOrder as Order, type ReportLine as Line } from "./sales-data";
 import type { DashboardMode, DashboardReport, DashboardTotals } from "./types";
+import { netSales } from "./pricing";
 
 // Historical curves do not need the live feed's three-second refresh rate.
-const historicalHours = unstable_cache(async (storeId: string, end: string) => {
-  const rows = await loadHours(storeId, null, end);
+const historicalHours = unstable_cache(async (storeId: string, end: string, basis: DayBasis) => {
+  const rows = await loadHours(storeId, null, end, basis);
   const hours = new Map<string, typeof rows[number]>();
   for (const row of rows) {
     const key = `${row.date}-${row.hour}`, existing = hours.get(key);
@@ -16,32 +17,32 @@ const historicalHours = unstable_cache(async (storeId: string, end: string) => {
     else hours.set(key, { ...row, itemCode: "", itemName: "", category: "" });
   }
   return [...hours.values()];
-}, ["business-day-sales-v1"], { revalidate: 300 });
+}, ["dashboard-net-sales-v3"], { revalidate: 300 });
 
 function totals(orders: Order[], lines: Line[]): DashboardTotals | null {
   if (!orders.length) return null;
   return lines.reduce<DashboardTotals>((total, line) => ({
     transactions: total.transactions,
-    revenue: total.revenue + Number(line.gross_sales),
+    revenue: total.revenue,
     units: total.units + Math.max(0, Number(line.quantity) - Number(line.returned_quantity)),
-  }), { transactions: orders.length, revenue: 0, units: 0 });
+  }), { transactions: orders.length, revenue: orders.reduce((sum, order) => sum + netSales(Number(order.subtotal), Number(order.grand_total), order.discount_amount == null ? null : Number(order.discount_amount)), 0), units: 0 });
 }
 
-export async function getDashboardReport(store: Store, mode: DashboardMode, date: string): Promise<DashboardReport> {
-  const clock = businessClock(store.timeZone);
+export async function getDashboardReport(store: Store, mode: DashboardMode, date: string, basis: DayBasis = "operating"): Promise<DashboardReport> {
+  const clock = businessClock(store.timeZone, new Date(), basis);
   const period = reportingPeriod(mode, date, clock.date);
   const partial = period.end === clock.date;
   const comparisonThrough = partial ? clock.time : null;
   const [hourlyItems, orders, allPreviousOrders, history] = await Promise.all([
-    mode === "live" ? Promise.resolve([]) : loadHours(store.id, period.start, period.end),
-    mode === "live" ? Promise.resolve([]) : loadOrders(store, period.start, period.end),
-    loadOrders(store, period.comparisonStart, period.comparisonEnd),
-    historicalHours(store.id, clock.date),
+    mode === "live" ? Promise.resolve([]) : loadHours(store.id, period.start, period.end, basis).then((rows) => mode === "monthly" ? applyMenuCategories(store.id, rows) : rows),
+    mode === "live" ? Promise.resolve([]) : loadOrders(store, period.start, period.end, basis),
+    loadOrders(store, period.comparisonStart, period.comparisonEnd, basis),
+    historicalHours(store.id, clock.date, basis),
   ]);
   const previousOrders = allPreviousOrders.filter((order) => {
     if (!partial) return true;
     if (mode === "monthly" && order.business_date < period.comparisonEnd) return true;
-    return withinBusinessTime(order.occurred_at, order.business_date, store.utcOffset, clock.time);
+    return withinBusinessTime(order.occurred_at, order.business_date, store.utcOffset, clock.time, basis);
   });
   const [lines, previousLines] = await Promise.all([
     mode === "live" ? Promise.resolve([]) : loadLines(store, orders),
@@ -73,20 +74,23 @@ export async function getDashboardReport(store: Store, mode: DashboardMode, date
   // Fully returned orders (zero remaining units) aren't a positive basket.
   for (const quantity of byOrder.values()) if (quantity > 0) baskets[Math.min(4, Math.max(0, Math.ceil(quantity) - 1))].count++;
   return {
-    date, mode, storeId: store.id, source: "supabase", startDate: period.start, endDate: period.end,
+    date, mode, basis, storeId: store.id, source: "supabase", startDate: period.start, endDate: period.end,
     hourlyItems, daily, baskets, weekdayHours, comparison,
     comparisonStart: period.comparisonStart, comparisonEnd: period.comparisonEnd, comparisonThrough,
-    benchmarks: salesBenchmarks(history.filter((row) => row.date < clock.date ||
-      mode !== "monthly" && businessHourIndex(row.hour) < clock.hourIndex), mode, period.start, period.end, period.comparisonStart, period.comparisonEnd),
+    benchmarks: {
+      ...salesBenchmarks(history.filter((row) => row.date < clock.date ||
+        mode !== "monthly" && businessHourIndex(row.hour, basis) < clock.hourIndex), mode, period.start, period.end, period.comparisonStart, period.comparisonEnd, basis),
+      dailyPeak: mode === "monthly" ? null : peakCompletedDay(history, clock.date),
+    },
   };
 }
 
-export function demoDashboardReport(mode: DashboardMode, date: string): DashboardReport {
+export function demoDashboardReport(mode: DashboardMode, date: string, basis: DayBasis = "operating"): DashboardReport {
   const sample = demoAnalytics(date);
-  const period = reportingPeriod(mode, date, businessClock(sample.store.timeZone).date);
+  const period = reportingPeriod(mode, date, businessClock(sample.store.timeZone, new Date(), basis).date);
   // Only the supplied sample is available; don't manufacture a month of sales or deltas.
   return {
-    date, mode, storeId: sample.store.id, source: "demo", startDate: period.start, endDate: period.end,
+    date, mode, basis, storeId: sample.store.id, source: "demo", startDate: period.start, endDate: period.end,
     hourlyItems: sample.hourlyItems.map((row) => ({ ...row, date })),
     daily: dateRange(period.start, period.end).map((day) => ({ date: day, revenue: day === date ? sample.totalRevenue : 0, units: day === date ? sample.totalUnits : 0, transactions: day === date ? sample.transactionCount : 0 })),
     baskets: ["1 item", "2 items", "3 items", "4 items", "5+ items"].map((label, index) => ({ label, count: index === 4 ? 1 : 0 })),

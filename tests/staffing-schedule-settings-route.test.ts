@@ -19,6 +19,13 @@ describe("schedule settings HTTP boundary", () => {
     expect((await POST(req({ ...body, p_actor: null, p_bootstrap: true }))).status).toBe(200);
     expect(calls.rpc).toHaveBeenCalledWith("staffing_save_schedule_settings", { p_actor: "scoped-manager", p_bootstrap: false, p_store: body.store_id, p_version: "v", p_roles: body.roles, p_sessions: body.sessions });
   });
+  it("validates role abbreviations and forwards a saved code or explicit clear", async () => {
+    expect((await POST(req({ ...body, roles: [{ name: "Cashier", abbreviation: "has space" }] }))).status).toBe(400);
+    expect(calls.rpc).not.toHaveBeenCalled();
+    const roles = [{ name: "Cashier", abbreviation: "CS" }, { name: "Runner", abbreviation: null }];
+    expect((await POST(req({ ...body, roles }))).status).toBe(200);
+    expect(calls.rpc).toHaveBeenCalledWith("staffing_save_schedule_settings", expect.objectContaining({ p_roles: roles }));
+  });
   it("requires authentication and respects database scope", async () => {
     calls.actor.mockRejectedValueOnce(new StaffingError("Authentication required", 401)); expect((await POST(req())).status).toBe(401); expect(calls.rpc).not.toHaveBeenCalled();
     calls.rpc.mockResolvedValueOnce({ error: { message: "FORBIDDEN" } }); expect((await POST(req())).status).toBe(403);

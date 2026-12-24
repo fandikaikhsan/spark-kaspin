@@ -1,154 +1,108 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import type { TransactionPage } from "@/lib/analytics/types";
+import { useEffect, useState, useTransition } from "react";
+import { businessClock, type DayBasis } from "@/lib/analytics/dashboard";
+import { receiptDiscount } from "@/lib/analytics/pricing";
+import type { LedgerTransaction, TransactionPage } from "@/lib/analytics/types";
+import { transactionParams, transactionSources, type TransactionFilters } from "@/lib/transactions-model";
+import { CatalogueToolbar } from "./catalogue-toolbar";
+import { Icon, money, number } from "./dashboard-charts";
+import table from "./items.module.css";
+import styles from "./transactions-table.module.css";
 
-const currencyFormatter = new Intl.NumberFormat("id-ID", {
-  style: "currency",
-  currency: "IDR",
-  maximumFractionDigits: 0,
-});
+const sortOptions = [["newest", "Date: Newest first"], ["oldest", "Date: Oldest first"]] as const;
 
-function orderedAt(value: string, timeZone: string) {
-  return new Intl.DateTimeFormat("id-ID", {
-    timeZone,
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
-
-function redirectToLogin() {
-  const next = `${window.location.pathname}${window.location.search}`;
-  window.location.assign(`/login?next=${encodeURIComponent(next)}`);
+function TransactionRow({ row, ordered }: { row: LedgerTransaction; ordered: Intl.DateTimeFormat }) {
+  const online = row.source !== "pos";
+  const reference = online ? row.orderId : row.receiptNumber === null ? row.transactionCode : "#" + row.receiptNumber;
+  const total = online ? row.reportedSales : row.grandTotal;
+  const discount = online ? 0 : receiptDiscount(row.subtotal, row.grandTotal, row.discountAmount);
+  return <tr className={discount > 0 ? "transaction-discounted" : undefined}>
+    <td><strong>{reference}</strong>
+      {discount > 0 && row.source === "pos" && <span className="discount-badge">{row.subtotal > 0 && discount >= row.subtotal ? "100% discount" : "Discount applied"}</span>}
+      {row.transactionCode !== reference && <small className={table.id}>{row.transactionCode}</small>}
+    </td>
+    <td><time dateTime={row.occurredAt}>{ordered.format(new Date(row.occurredAt))}</time></td>
+    <td><span className={styles.source} data-source={row.source}>{transactionSources[row.source]}</span></td>
+    <td>{online ? <span className={styles.muted}>No item details</span> : row.items.length
+      ? <ul className={styles.items}>{row.items.map(item => <li key={item.lineNumber}>
+          <span>{item.itemName}</span><span>× {number.format(item.quantity)}</span>
+        </li>)}</ul> : "—"}</td>
+    <td>{online ? "—" : row.paymentType || "—"}</td>
+    <td className={styles.amount}><strong>{money(total)}</strong>
+      {discount > 0 && row.source === "pos" && <small className={table.id}>Discount −{money(discount)}{row.discountName && " · " + row.discountName}</small>}
+    </td>
+    <td className={styles.amount}>{online && row.payout !== null ? money(row.payout) : "—"}</td>
+  </tr>;
 }
 
 export function TransactionsTable({ initialData }: { initialData: TransactionPage }) {
   const router = useRouter();
-  const [data, setData] = useState(initialData);
-  const [date, setDate] = useState(initialData.date);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { store, stores, filters, transactions, totalCount, totalPages } = initialData;
+  const [query, setQuery] = useState(filters.search);
+  const [loading, startTransition] = useTransition();
+  const search = query.trim();
 
-  async function load(nextPage: number, nextStoreId = data.store.id, nextDate = date) {
-    setLoading(true);
-    setError(null);
-    const parameters = new URLSearchParams({
-      store: nextStoreId,
-      date: nextDate,
-      page: String(nextPage),
-      pageSize: String(data.pageSize),
-    });
-    try {
-      const response = await fetch(`/api/transactions?${parameters.toString()}`, { cache: "no-store" });
-      if (response.status === 401) {
-        redirectToLogin();
-        return;
-      }
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "Could not load transactions");
-      setData(payload as TransactionPage);
-      setDate(nextDate);
-      router.replace(`/transactions?${parameters.toString()}`, { scroll: false });
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load transactions");
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    if (search === filters.search) return;
+    const timer = window.setTimeout(() => {
+      const params = transactionParams(store.id, { ...filters, search, page: 1 });
+      startTransition(() => router.replace("/transactions?" + params, { scroll: false }));
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [filters, router, search, store.id]);
+
+  function update(change: Partial<TransactionFilters>, storeId = store.id) {
+    const params = transactionParams(storeId, { ...filters, search, page: 1, ...change });
+    startTransition(() => router.replace("/transactions?" + params, { scroll: false }));
   }
 
-  return (
-    <main className="shell transactions-shell">
-      <header className="subpage-header"><div><p className="eyebrow">Dashboard</p><h1>Transactions</h1></div></header>
+  const first = totalCount > 0 ? (filters.page - 1) * filters.pageSize + 1 : 0;
+  const last = first ? first + transactions.length - 1 : 0;
+  const ordered = new Intl.DateTimeFormat("id-ID", { timeZone: store.timeZone, dateStyle: "medium", timeStyle: "short" });
+  return <main className={table.shell}>
+    <CatalogueToolbar section="Dashboard" title="Transactions" label="Search receipt or order ID" search={query} onSearch={setQuery}
+      wideActions sort={filters.sort} defaultSort="newest" sortOptions={sortOptions}
+      onSort={sort => update({ sort: sort === "oldest" ? "oldest" : "newest" })}
+      pagination={{ page: filters.page, pageCount: totalPages, first, last, total: totalCount, onPage: page => update({ page }) }}
+      filtered={filters.source !== "all" || filters.basis !== "operating" || filters.date !== store.businessDate}
+      onClearFilters={() => update({ source: "all", basis: "operating", date: businessClock(store.timeZone).date })}
+      filters={<>
+        <label>Source<select value={filters.source} onChange={event => update({ source: event.target.value as TransactionFilters["source"] })}>
+          <option value="all">All sources</option>
+          {Object.entries(transactionSources).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select></label>
+        <label>Branch<select value={store.id} onChange={event => {
+          const next = stores.find(branch => branch.id === event.target.value);
+          if (next) update({ date: next.businessDate }, next.id);
+        }}>
+          {stores.map(branch => <option value={branch.id} key={branch.id}>{branch.name}</option>)}
+        </select></label>
+        <label>Date<input type="date" value={filters.date} onChange={event => { if (event.target.value) update({ date: event.target.value }); }} /></label>
+        <label>Day basis<select value={filters.basis} onChange={event => update({ basis: event.target.value as DayBasis })}>
+          <option value="operating">Operating day</option><option value="calendar">Calendar day</option>
+        </select></label>
+      </>}
+      actions={<>
+        <button className={table.secondary} type="button" aria-label="Refresh transactions" title="Refresh transactions"
+          disabled={loading} onClick={() => startTransition(() => router.refresh())}><Icon name="refresh" /></button>
+        <Link className={table.primary} href="/transactions/import"><Icon name="upload" /> Import Kasirpintar</Link>
+      </>} />
 
-      <section className="transaction-filters" aria-label="Transaction filters">
-        <label>
-          <span>Store</span>
-          <select
-            value={data.store.id}
-            onChange={(event) => {
-              const store = data.stores.find((candidate) => candidate.id === event.target.value);
-              if (!store) return;
-              setDate(store.businessDate);
-              void load(1, store.id, store.businessDate);
-            }}
-          >
-            {data.stores.map((store) => (
-              <option value={store.id} key={store.id}>{store.name} ({store.utcOffset})</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Business date</span>
-          <input
-            type="date"
-            value={date}
-            onChange={(event) => {
-              setDate(event.target.value);
-              void load(1, data.store.id, event.target.value);
-            }}
-          />
-        </label>
-        <p>{data.totalCount.toLocaleString("id-ID")} receipts</p>
-      </section>
-
-      {error && <div className="error" role="alert">{error}</div>}
-
-      <div className={`transaction-table-wrap ${loading ? "is-loading" : ""}`}>
-        <table className="transaction-table">
-          <thead>
-            <tr>
-              <th>Receipt</th>
-              <th>Ordered</th>
-              <th>Items</th>
-              <th>Payment</th>
-              <th className="amount-cell">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.transactions.map((transaction) => (
-              <tr key={transaction.transactionCode}>
-                <td>
-                  <strong>#{transaction.receiptNumber}</strong>
-                  <small>{transaction.transactionCode}</small>
-                </td>
-                <td>{orderedAt(transaction.occurredAt, data.store.timeZone)}</td>
-                <td>
-                  <ul className="table-items">
-                    {transaction.items.map((item) => (
-                      <li key={item.lineNumber}>
-                        <span>{item.itemName}</span>
-                        <strong>× {item.quantity.toLocaleString("id-ID")}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                </td>
-                <td><span className="payment-pill">{transaction.paymentType}</span></td>
-                <td className="amount-cell"><strong>{currencyFormatter.format(transaction.grandTotal)}</strong></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!data.transactions.length && <div className="empty-state">No transactions were recorded for this date.</div>}
-      </div>
-
-      <nav className="pagination" aria-label="Transaction pages">
-        <button
-          type="button"
-          disabled={loading || data.page <= 1}
-          onClick={() => void load(data.page - 1)}
-        >
-          Previous
-        </button>
-        <span>Page {data.page} of {data.totalPages}</span>
-        <button
-          type="button"
-          disabled={loading || data.page >= data.totalPages}
-          onClick={() => void load(data.page + 1)}
-        >
-          Next
-        </button>
-      </nav>
-    </main>
-  );
+    <section className={table.listWrap} aria-label="Transactions" aria-busy={loading}>
+      <table className={table.table + " " + styles.ledger}>
+        <thead><tr>
+          <th scope="col">Receipt / Order</th><th scope="col">Ordered</th><th scope="col">Source</th>
+          <th scope="col">Items</th><th scope="col">Payment</th><th scope="col" className={styles.amount}>Total</th>
+          <th scope="col" className={styles.amount}>Net payout</th>
+        </tr></thead>
+        <tbody>
+          {transactions.map(row => <TransactionRow key={row.source + "/" + row.transactionCode} row={row} ordered={ordered} />)}
+          {!transactions.length && <tr><td colSpan={7} className={table.empty}>{loading ? "Loading transactions…" : "No transactions found."}</td></tr>}
+        </tbody>
+      </table>
+    </section>
+  </main>;
 }

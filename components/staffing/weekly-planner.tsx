@@ -1,9 +1,12 @@
 "use client";
+
+import { DetailHeading } from "../detail-heading";
+import table from "../items.module.css";
 import { storeZoneLabel } from "@/lib/store-timezone";
 import { ArrowIcon, Modal } from "./modal";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type FormEvent, type MouseEventHandler } from "react";
 import { localTime, storeInstant, type StaffingStore, type Staff } from "@/lib/staffing/model";
 import { ScheduleLeaveBadges as LeaveBadges } from "./schedule-leave-badges";
 import { PlannerIcon } from "./planner-icons";
@@ -221,10 +224,18 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
     finally { setSaving(false); }
   }
 
-  return <main className="planner-shell">
-    <h1 className="ops-sr-only">Editor jadwal</h1>
+  const confirmLeave: MouseEventHandler<HTMLAnchorElement> = event => {
+    if (!discardAllowed()) event.preventDefault();
+  };
+  const parent = { label: "Schedule", destination: {
+    href: "/staffing/schedule?" + new URLSearchParams({ ...(storeId ? { store: storeId } : {}), week }),
+    onClick: confirmLeave,
+  } };
+  return <main className="planner-shell staffing-page">
+    <DetailHeading section="Staffing" parents={[parent]} back={parent} disabled={saving} className={table.detailTitleCard}>
+      <h1>Detailed Planner</h1>
+    </DetailHeading>
     <section className="planner-toolbar" aria-label="Pengaturan minggu">
-      <nav className="planner-toolbar-nav" aria-label="Navigasi jadwal"><Link className="planner-secondary planner-icon-button" href="/staffing/schedule" aria-label="Kembali ke jadwal" title="Kembali ke jadwal" onClick={e => { if (!discardAllowed()) e.preventDefault(); }}><PlannerIcon name="back" /></Link><Link className="planner-secondary planner-icon-button" href="/staffing" aria-label="Staffing" title="Staffing" onClick={e => { if (!discardAllowed()) e.preventDefault(); }}><PlannerIcon name="staffing" /></Link></nav>
       <label>Store<select value={storeId} disabled={saving || loading} onChange={(event) => { if (discardAllowed()) { setData(null); setStoreId(event.target.value); } }}>{!stores.length && <option value="">Belum ada store ber-region</option>}{stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       <div className="planner-week-nav"><button type="button" aria-label="Minggu sebelumnya" disabled={saving || loading} onClick={() => changeWeek(addDays(week, -7))}><ArrowIcon direction="left" /></button><label>Minggu mulai<input type="date" value={week} disabled={saving || loading} onChange={(event) => { if (event.target.value) changeWeek(mondayOf(event.target.value)); }} /></label><button type="button" aria-label="Minggu berikutnya" disabled={saving || loading} onClick={() => changeWeek(addDays(week, 7))}><ArrowIcon /></button><button type="button" disabled={saving || loading} onClick={() => changeWeek(mondayOf(today))}>Minggu ini</button></div>
       <span className="planner-timezone">{storeZoneLabel(zone)}</span>
@@ -273,7 +284,8 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
                   const paint = shiftSessionColor(shift, zone, data.sessions);
                   const locked = shift.locked || !shift.editable;
                   const invalid = !!preview && preview.id === shift.id && !!validPlacement(preview, draft, busy, week, zone);
-                  return <div role="button" tabIndex={0} aria-label={`${shift.full_name}, ${FULL_DAYS[day]}, ${shiftCaption(shift)}, ${timeLabel(shift.starts_at, zone)} sampai ${timeLabel(shift.ends_at, zone)}${locked ? ", terkunci" : ""}`} aria-pressed={selected === shift.id} key={`${shift.id}-${day}`} className={`planner-shift ${selected === shift.id ? "is-selected" : ""} ${locked ? "is-locked" : ""} ${invalid ? "is-invalid" : ""} ${!shift.persisted ? "is-new" : ""}`} style={{ top: piece.start * PIXELS_PER_MINUTE + 1, height: Math.max(19, (piece.end - piece.start) * PIXELS_PER_MINUTE - 2), left: `calc(${piece.lane / piece.lanes * 100}% + 3px)`, width: `calc(${100 / piece.lanes}% - 6px)`, "--person-color": paint.color, "--shift-fill": paint.color, "--shift-ink": paint.ink } as CSSProperties} title={`${shift.full_name}\n${shiftCaption(shift)}\n${localTime(shift.starts_at, zone)} – ${localTime(shift.ends_at, zone)}\n${locked ? "Terkunci" : "Drag untuk pindah, atau pilih untuk mengedit"}`} onPointerDown={(e) => pointerStart(e, shift, day, "move")} onClick={() => setSelected(shift.id)} onKeyDown={(e) => {
+                  const caption = shiftCaption(shift, data.role_abbreviations);
+                  return <div role="button" tabIndex={0} aria-label={`${shift.full_name}, ${FULL_DAYS[day]}, ${caption}, ${timeLabel(shift.starts_at, zone)} sampai ${timeLabel(shift.ends_at, zone)}${locked ? ", terkunci" : ""}`} aria-pressed={selected === shift.id} key={`${shift.id}-${day}`} className={`planner-shift ${selected === shift.id ? "is-selected" : ""} ${locked ? "is-locked" : ""} ${invalid ? "is-invalid" : ""} ${!shift.persisted ? "is-new" : ""}`} style={{ top: piece.start * PIXELS_PER_MINUTE + 1, height: Math.max(19, (piece.end - piece.start) * PIXELS_PER_MINUTE - 2), left: `calc(${piece.lane / piece.lanes * 100}% + 3px)`, width: `calc(${100 / piece.lanes}% - 6px)`, "--person-color": paint.color, "--shift-fill": paint.color, "--shift-ink": paint.ink } as CSSProperties} title={`${shift.full_name}\n${caption}\n${localTime(shift.starts_at, zone)} – ${localTime(shift.ends_at, zone)}\n${locked ? "Terkunci" : "Drag untuk pindah, atau pilih untuk mengedit"}`} onPointerDown={(e) => pointerStart(e, shift, day, "move")} onClick={() => setSelected(shift.id)} onKeyDown={(e) => {
                     if (e.target !== e.currentTarget) return;
                     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(shift.id); }
                     if (locked || saving) return;
@@ -282,7 +294,7 @@ export function WeeklyPlanner({ stores, initialStore, initialWeek }: { stores: S
                     if (e.key === "Delete") { e.preventDefault(); changeDraft(draft.filter((s) => s.id !== shift.id)); setSelected(null); }
                   }}>
                     {!locked && !piece.continued && <button type="button" className="planner-resize is-top" aria-label={`Ubah jam mulai ${shift.full_name}`} onPointerDown={(e) => pointerStart(e, shift, day, "start")} onClick={(e) => e.stopPropagation()} />}
-                    <div className="planner-shift-caption"><strong>{piece.continued ? "↳ " : ""}{shift.full_name}</strong><span>{timeLabel(shift.starts_at, zone)}–{timeLabel(shift.ends_at, zone)}{piece.continues ? " ↪" : ""}</span><small>{shiftCaption(shift)}{locked ? " · Terkunci" : ""}</small>{shift.replaced_staff_name && <small>Menggantikan {shift.replaced_staff_name}</small>}</div>
+                    <div className="planner-shift-caption"><strong>{piece.continued ? "↳ " : ""}{shift.full_name}</strong><span>{timeLabel(shift.starts_at, zone)}–{timeLabel(shift.ends_at, zone)}{piece.continues ? " ↪" : ""}</span><small>{caption}{locked ? " · Terkunci" : ""}</small>{shift.replaced_staff_name && <small>Menggantikan {shift.replaced_staff_name}</small>}</div>
                     {!locked && !piece.continues && <button type="button" className="planner-resize is-bottom" aria-label={`Ubah jam selesai ${shift.full_name}`} onPointerDown={(e) => pointerStart(e, shift, day, "end")} onClick={(e) => e.stopPropagation()} />}
                   </div>;
                 })}

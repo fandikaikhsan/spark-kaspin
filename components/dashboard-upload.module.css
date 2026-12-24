@@ -1,0 +1,31 @@
+.dialog:global(.ops-modal) { width: min(650px, calc(100vw - 28px)); }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tile { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; padding: 11px; border: 1px solid #e6ded3; border-radius: 10px; background: var(--app-surface, #fffdf8); color: #202428; font: inherit; text-align: left; cursor: pointer; }
+.tile[aria-pressed="true"] { background: #f8f1e9; border-color: #b58770; }
+.tile:hover:not(:disabled) { border-color: #afa396; }
+.tile:disabled { opacity: .68; cursor: default; }
+.tiles strong { font-size: 13px; }
+.tiles small { color: #75695e; font-size: 11px; }
+.tileIcon { display: inline-flex; }
+.tileIcon svg { width: 18px; height: 18px; }
+.form, .pos { border-top: 1px solid #e8e0d6; margin: 15px 0 0; padding-top: 14px; }
+.form { display: grid; gap: 12px; }
+.context { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
+.context span, .note { color: #75695e; font-size: 12px; }
+.form fieldset { display: grid; gap: 10px; padding: 0; margin: 0; border: 0; min-width: 0; }
+.form label { display: grid; gap: 5px; font-size: 12px; min-width: 0; }
+.form input { padding: 7px; border: 1px solid #e6ded3; background: #fffdf8; border-radius: 6px; font: inherit; max-width: 100%; }
+.dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 10px; font-size: 12px; }
+.dates > span { grid-column: 1 / -1; color: #75695e; }
+.summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 12px; background: #f4f0ea; border-radius: 8px; }
+.summary dt { color: #75695e; font-size: 11px; }
+.summary dd { margin: 3px 0 0; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.note { margin: 7px 0 0; }
+.saved, .error { margin: 0; font-size: 13px; color: #245b45; }
+.error { color: #a03024; }
+.actions { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; padding: 8px 0; background: var(--surface, #fffdf8); }
+.actions .note { margin: 0 auto 0 0; }
+.actions button { background: #ab3b20; color: white; border: 0; border-radius: 7px; font: inherit; font-size: 13px; padding: 8px 14px; min-height: 36px; cursor: pointer; }
+.actions button:disabled { opacity: .65; cursor: default; }
+.pos > form { padding: 0; margin: 0; background: none; border: 0; }
+@media (max-width: 510px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

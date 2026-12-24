@@ -27,27 +27,40 @@ export type TransactionItem = {
 
 export type TransactionReceipt = {
   transactionCode: string;
-  receiptNumber: number;
+  receiptNumber: number | null;
   businessDate: string;
   occurredAt: string;
   subtotal: number;
   grandTotal: number;
+  discountAmount?: number | null;
+  discountName?: string | null;
+  taxAmount?: number | null;
   paymentType: string;
   items: TransactionItem[];
 };
 
+export type LedgerTransaction =
+  | (TransactionReceipt & { source: "pos" })
+  | {
+    source: import("./dashboard-extras").OnlinePlatform;
+    transactionCode: string;
+    orderId: string;
+    occurredAt: string;
+    reportedSales: number;
+    payout: number | null;
+  };
+
 export type TransactionPage = {
-  date: string;
+  filters: import("../transactions-model").TransactionFilters;
   store: AnalyticsStore;
   stores: AnalyticsStore[];
-  transactions: TransactionReceipt[];
-  page: number;
-  pageSize: number;
+  transactions: LedgerTransaction[];
   totalCount: number;
   totalPages: number;
 };
 
 export type DailyAnalytics = {
+  basis?: import("./dashboard").DayBasis;
   date: string;
   source: "supabase" | "demo";
   store: AnalyticsStore;
@@ -70,6 +83,7 @@ export type DashboardTotals = {
   transactions: number;
 };
 export type DashboardReport = {
+  basis?: import("./dashboard").DayBasis;
   date: string;
   mode: DashboardMode;
   storeId: string;
@@ -89,5 +103,6 @@ export type DashboardReport = {
     averageLabel: string;
     peak: (number | null)[];
     peakDates: (string | null)[];
+    dailyPeak?: { date: string; revenue: number } | null;
   };
 };

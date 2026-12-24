@@ -5,6 +5,7 @@ do $$
 declare v_item text; v_base text; v_recipe uuid; v_before bigint;
 begin
   v_item := public.save_inventory_item(null, '{"id":"QA-BASE-MILK","name":"QA base milk","baseUom":"ml","purchasePrice":240000,"purchaseQuantity":1,"purchaseUnitName":"carton","purchaseConversion":12000}');
+  insert into public.units(item_id,name,conversion) values(v_item,'l',1000);
   v_base := public.save_prepared_base(null, '{"id":"QA-BASE-CARBONARA","name":"QA Carbonara","baseUom":"porsi","yieldQuantity":22,"ingredients":[{"itemId":"QA-BASE-MILK","quantity":1000,"uom":"ml"}]}');
   set constraints all immediate; set constraints all deferred;
   select recipe_id into v_recipe from public.bases where id = v_base;
@@ -50,7 +51,7 @@ begin
   delete from public.__base_reference_check;
   perform public.delete_prepared_base(v_base); set constraints all immediate;
   if exists(select 1 from public.recipes where id=v_recipe) or exists(select 1 from public.recipe_ingredients where recipe_id=v_recipe) then raise exception 'Base delete left orphan recipe'; end if;
-  perform public.delete_inventory_item(v_item);
+  perform public.set_inventory_item_active(v_item,false);
   if has_table_privilege('anon','public.bases','SELECT') or has_table_privilege('authenticated','public.recipes','SELECT')
     or has_function_privilege('authenticated','public.save_prepared_base(text,jsonb)','EXECUTE') then raise exception 'Private recipe data exposed'; end if;
 end $$;
